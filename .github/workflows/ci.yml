@@ -1,0 +1,76 @@
+name: CI Quality & Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Hygiene, Prisma & TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no secret env files are tracked
+        run: |
+          if git ls-files | grep -E '^\.env(\.local|\.production|\.preview)?$'; then
+            echo "::error::Sensitive .env file is tracked in git."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npm run prisma:validate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devpath?schema=public
+          DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/devpath?schema=public
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+  build:
+    name: Next.js Production Build
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js application
+        run: npm run build
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devpath?schema=public
+          DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/devpath?schema=public
+          AUTH_SECRET: ci-build-placeholder-secret-not-for-production
+          AUTH_TRUST_HOST: "true"
+          NEXT_PUBLIC_APP_URL: https://track-roadmap.vercel.app

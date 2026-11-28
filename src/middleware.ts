@@ -13,9 +13,11 @@ export default auth((req) => {
   const isPublicPasswordRoute =
     nextUrl.pathname.startsWith("/forgot-password") ||
     nextUrl.pathname.startsWith("/reset-password");
-  const isApiAuthRoute = nextUrl.pathname.startsWith("/api/auth");
+  const isPublicApiRoute =
+    nextUrl.pathname.startsWith("/api/auth") ||
+    nextUrl.pathname === "/api/health";
 
-  if (isApiAuthRoute || isPublicPasswordRoute) return NextResponse.next();
+  if (isPublicApiRoute || isPublicPasswordRoute) return NextResponse.next();
 
   // Only redirect authenticated users away from /login or /register when no error/reset notice is present
   if (

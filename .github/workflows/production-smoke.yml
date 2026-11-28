@@ -1,0 +1,35 @@
+name: Production Smoke Check
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: Base URL to verify
+        required: false
+        default: https://track-roadmap.vercel.app
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Verify Live Deployment
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run HTTP smoke verification
+        run: node scripts/smoke-check.mjs "${{ inputs.target_url || 'https://track-roadmap.vercel.app' }}"
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

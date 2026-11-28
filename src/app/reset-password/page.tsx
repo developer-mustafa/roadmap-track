@@ -144,9 +144,14 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center p-4 bg-[#040714] text-sm text-slate-300">
-          Loading reset form...
-        </main>
+        <AuthShell
+          title="Set a new password"
+          subtitle="Enter your new password"
+        >
+          <p className="text-sm text-slate-300/80 py-6 text-center">
+            Loading reset form...
+          </p>
+        </AuthShell>
       }
     >
       <ResetPasswordForm />

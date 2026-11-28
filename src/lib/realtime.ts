@@ -27,11 +27,31 @@ export interface GlobalRoadmapRow {
   updatedAt: Date | string;
 }
 
-export const realtime = createRealtime({
-  secret: process.env.NEON_REALTIME_SECRET!,
-  db: getDatabaseName(),
-  debugMode: process.env.NODE_ENV !== "production",
-});
+let cachedRealtime: ReturnType<typeof createRealtime> | null = null;
+
+/**
+ * Lazily initializes the Neon Realtime capability issuer so build-time page data
+ * collection in CI/previews does not fail when NEON_REALTIME_SECRET is absent.
+ */
+export function getRealtime() {
+  if (!cachedRealtime) {
+    const secret = process.env.NEON_REALTIME_SECRET?.trim();
+    if (!secret) {
+      throw new Error("NEON_REALTIME_SECRET is not configured");
+    }
+    cachedRealtime = createRealtime({
+      secret,
+      db: getDatabaseName(),
+      debugMode: process.env.NODE_ENV !== "production",
+    });
+  }
+  return cachedRealtime;
+}
+
+export const realtime = {
+  seal: (input: Parameters<ReturnType<typeof createRealtime>["seal"]>[0]) =>
+    getRealtime().seal(input),
+};
 
 export function userRoadmapQuery(userId: string) {
   return rawSql<RoadmapRecordRow>(

@@ -189,9 +189,14 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center p-4 bg-[#040714] text-sm text-slate-300">
-          Loading sign in...
-        </main>
+        <AuthShell
+          title="Sign in to DevPath"
+          subtitle="Continue your web development roadmap"
+        >
+          <p className="text-sm text-slate-300/80 py-6 text-center">
+            Loading sign in...
+          </p>
+        </AuthShell>
       }
     >
       <LoginForm />

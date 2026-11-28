@@ -22,7 +22,7 @@
     "@neon/env": "^2.1.11",
     "@neon/realtime": "^0.2.2",
     "@neon/realtime-react": "^0.2.0",
-    "@prisma/client": "^6.1.0",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^2.4.3",
     "files-sdk": "^3.2.1",
     "lucide-react": "^0.460.0",

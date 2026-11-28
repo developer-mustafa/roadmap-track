@@ -7,9 +7,10 @@ import {
   ShieldCheck,
   Globe,
   Github,
-  Linkedin,
+  FolderGit2,
   ExternalLink,
 } from "lucide-react";
+import profilePhoto from "@/assets/profile eng single.webp";
 import { useLocale } from "@/lib/i18n/context";
 import { getMessages } from "@/lib/i18n/messages";
 
@@ -27,16 +28,20 @@ export function AboutCreator() {
 
   const links = [
     { icon: Github, href: "https://github.com/developer-mustafa", label: "GitHub" },
-    { icon: Linkedin, href: "https://www.linkedin.com/in/mustafa-rahman-dev", label: "LinkedIn" },
+    {
+      icon: FolderGit2,
+      href: "https://github.com/developer-mustafa/roadmap-track",
+      label: msg.footer.sourceCode,
+    },
   ];
 
   return (
     <section
       id="about-creator"
-      className="relative overflow-hidden py-16 sm:py-20"
+      className="relative isolate overflow-hidden border-t border-slate-200 dark:border-slate-800 py-14 sm:py-18"
     >
       {/* subtle gradient bg */}
-      <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/60 via-white to-violet-50/60 dark:from-slate-900 dark:via-slate-950 dark:to-indigo-950/30 -z-10" />
+      <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/80 dark:from-slate-900 dark:via-slate-950 dark:to-indigo-950/30 -z-10" />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
         {/* section heading */}
@@ -44,7 +49,7 @@ export function AboutCreator() {
           <span className="inline-block text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-2">
             {a.kicker}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {a.heading}
           </h2>
         </div>
@@ -52,12 +57,12 @@ export function AboutCreator() {
         <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-14">
           {/* profile photo */}
           <div className="shrink-0">
-            <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full ring-4 ring-indigo-200 dark:ring-indigo-800 shadow-xl overflow-hidden">
+            <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full ring-4 ring-indigo-200 dark:ring-indigo-800/80 shadow-xl overflow-hidden bg-slate-200 dark:bg-slate-800">
               <Image
-                src="/mustafa-rahman.webp"
-                alt="Mustafa Rahman"
+                src={profilePhoto}
+                alt={a.name}
                 fill
-                className="object-cover"
+                className="object-cover object-top"
                 sizes="(max-width: 640px) 176px, 208px"
                 priority={false}
               />
@@ -67,7 +72,7 @@ export function AboutCreator() {
           {/* text content */}
           <div className="flex-1 text-center lg:text-left space-y-5">
             <div>
-              <h3 className="text-xl sm:text-2xl font-extrabold">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                 {a.name}
               </h3>
               <p className="text-sm text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">

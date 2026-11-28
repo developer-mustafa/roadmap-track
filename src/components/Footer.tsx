@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { Heart, Github, ExternalLink, Map as MapIcon } from "lucide-react";
+import profilePhoto from "@/assets/profile eng single.webp";
 import { useLocale } from "@/lib/i18n/context";
 import { getMessages, formatMessage } from "@/lib/i18n/messages";
 
@@ -10,7 +12,7 @@ export function Footer() {
   const f = msg.footer;
 
   return (
-    <footer className="relative border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
+    <footer className="relative border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
         {/* top row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -20,7 +22,7 @@ export function Footer() {
               <MapIcon className="w-4 h-4" />
             </div>
             <div className="leading-tight">
-              <span className="text-sm font-extrabold tracking-tight">
+              <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {msg.brand.shortName}
               </span>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -53,22 +55,33 @@ export function Footer() {
         {/* divider */}
         <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-            {/* credit line */}
-            <p className="inline-flex items-center gap-1 flex-wrap justify-center">
-              {formatMessage(f.credit, { year: String(new Date().getFullYear()) })}
-              <Heart className="w-3 h-3 text-red-500 fill-red-500 inline-block mx-0.5" />
+            {/* credit line with creator avatar */}
+            <div className="inline-flex items-center gap-1.5 flex-wrap justify-center">
+              <span>
+                {formatMessage(f.credit, { year: String(new Date().getFullYear()) })}
+              </span>
+              <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline-block" />
               <a
                 href="https://github.com/developer-mustafa"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
               >
-                {f.creatorName}
+                <span className="relative w-6 h-6 rounded-full overflow-hidden ring-2 ring-indigo-200 dark:ring-indigo-700 shrink-0">
+                  <Image
+                    src={profilePhoto}
+                    alt={f.creatorName}
+                    fill
+                    className="object-cover object-top"
+                    sizes="24px"
+                  />
+                </span>
+                <span>{f.creatorName}</span>
               </a>
-            </p>
+            </div>
 
             {/* tech stack */}
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center sm:text-right">
               {f.builtWith}
             </p>
           </div>

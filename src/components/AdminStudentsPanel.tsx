@@ -15,8 +15,9 @@ import {
 import type { AppRole } from "@/types/next-auth";
 import type { RoadmapState } from "@/data/roadmap";
 import type { ComputedRoadmapStats } from "@/lib/roadmap-stats";
-import { ROLE_META } from "@/lib/role-info";
 import { StudentProfileShowcase } from "@/components/StudentProfileShowcase";
+import { useLocale } from "@/lib/i18n/context";
+import { formatMessage } from "@/lib/i18n/messages";
 
 interface ProgressSummary {
   percent: number;
@@ -65,6 +66,7 @@ export function AdminStudentsPanel({
   currentUserId,
   onNotify,
 }: AdminStudentsPanelProps) {
+  const { locale, msg } = useLocale();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -85,17 +87,17 @@ export function AdminStudentsPanel({
     try {
       const res = await fetch("/api/admin/users");
       if (!res.ok) {
-        onNotify("Failed to load users");
+        onNotify(msg.admin.notifications.loadUsersFailed);
         return;
       }
       const json = await res.json();
       setUsers(Array.isArray(json?.users) ? json.users : []);
     } catch {
-      onNotify("Failed to load users");
+      onNotify(msg.admin.notifications.loadUsersFailed);
     } finally {
       setLoading(false);
     }
-  }, [onNotify]);
+  }, [onNotify, msg.admin.notifications.loadUsersFailed]);
 
   useEffect(() => {
     loadUsers();
@@ -105,16 +107,18 @@ export function AdminStudentsPanel({
     setSelectedUserId(userId);
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/roadmap`);
+      const res = await fetch(
+        `/api/admin/users/${encodeURIComponent(userId)}/roadmap`
+      );
       if (!res.ok) {
-        onNotify("Could not load student roadmap");
+        onNotify(msg.admin.notifications.loadRoadmapFailed);
         setDetail(null);
         return;
       }
       const json = (await res.json()) as InspectedUserDetail;
       setDetail(json);
     } catch {
-      onNotify("Could not load student roadmap");
+      onNotify(msg.admin.notifications.loadRoadmapFailed);
     } finally {
       setDetailLoading(false);
     }
@@ -133,22 +137,20 @@ export function AdminStudentsPanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        onNotify(json?.error || "Failed to update user");
+        onNotify(json?.error || msg.admin.notifications.updateUserFailed);
         return;
       }
       setUsers((prev) =>
-        prev.map((u) =>
-          u.id === userId ? { ...u, ...json.user } : u
-        )
+        prev.map((u) => (u.id === userId ? { ...u, ...json.user } : u))
       );
       if (detail?.user.id === userId) {
         setDetail((prev) =>
           prev ? { ...prev, user: { ...prev.user, ...json.user } } : prev
         );
       }
-      onNotify("Updated user account");
+      onNotify(msg.admin.notifications.updatedUser);
     } catch {
-      onNotify("Failed to update user");
+      onNotify(msg.admin.notifications.updateUserFailed);
     } finally {
       setUpdatingId(null);
     }
@@ -169,7 +171,7 @@ export function AdminStudentsPanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        onNotify(json?.error || "Could not invite user");
+        onNotify(json?.error || msg.admin.notifications.inviteFailed);
         return;
       }
       setUsers((prev) => [json.user, ...prev]);
@@ -178,11 +180,17 @@ export function AdminStudentsPanel({
       setShowInvite(false);
       onNotify(
         json.emailSent
-          ? `Invited ${json.user.email} (${ROLE_META[inviteRole].label}) via Resend`
-          : json.emailWarning || `Account created for ${json.user.email}`
+          ? formatMessage(msg.admin.notifications.invitedViaResend, {
+            email: json.user.email,
+            role: msg.roles[inviteRole].label,
+          })
+          : json.emailWarning ||
+          formatMessage(msg.admin.notifications.accountCreated, {
+            email: json.user.email,
+          })
       );
     } catch {
-      onNotify("Failed to invite user");
+      onNotify(msg.admin.notifications.inviteFailed);
     } finally {
       setInviting(false);
     }
@@ -198,16 +206,16 @@ export function AdminStudentsPanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        onNotify(json?.error || "Test email failed");
+        onNotify(json?.error || msg.admin.notifications.testMailFailed);
         return;
       }
       onNotify(
         json.delivered
-          ? `Resend test email sent to ${json.to}`
-          : `Test email logged (SMTP not configured)`
+          ? formatMessage(msg.admin.notifications.testMailSent, { to: json.to })
+          : msg.admin.notifications.testMailLogged
       );
     } catch {
-      onNotify("Test email failed");
+      onNotify(msg.admin.notifications.testMailFailed);
     } finally {
       setSendingTestMail(false);
     }
@@ -236,11 +244,9 @@ export function AdminStudentsPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Users className="w-4 h-4 text-amber-600" /> Students &amp; Role Management
+              <Users className="w-4 h-4 text-amber-600" /> {msg.admin.title}
             </h2>
-            <p className="text-xs text-slate-500">
-              Click any student to inspect their personal roadmap progress, notes, and study journal, or update roles and account status.
-            </p>
+            <p className="text-xs text-slate-500">{msg.admin.subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -250,7 +256,7 @@ export function AdminStudentsPanel({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold disabled:opacity-60"
             >
               <Mail className="w-3.5 h-3.5" />
-              {sendingTestMail ? "Sending..." : "Test Resend Email"}
+              {sendingTestMail ? msg.admin.sending : msg.admin.testEmailBtn}
             </button>
             <button
               type="button"
@@ -258,7 +264,7 @@ export function AdminStudentsPanel({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Invite Staff / Learner
+              {msg.admin.inviteBtn}
             </button>
             <button
               type="button"
@@ -266,8 +272,10 @@ export function AdminStudentsPanel({
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              {msg.common.refresh}
             </button>
           </div>
         </div>
@@ -278,36 +286,44 @@ export function AdminStudentsPanel({
             className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Full Name</label>
+              <label className="block text-[11px] font-semibold mb-1">
+                {msg.admin.inviteFullName}
+              </label>
               <input
                 required
                 value={inviteName}
                 onChange={(e) => setInviteName(e.target.value)}
-                placeholder="Teacher or Student name"
+                placeholder={msg.admin.inviteNamePlaceholder}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Email</label>
+              <label className="block text-[11px] font-semibold mb-1">
+                {msg.common.email}
+              </label>
               <input
                 type="email"
                 required
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="staff@example.com"
+                placeholder={msg.admin.inviteEmailPlaceholder}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Role</label>
+              <label className="block text-[11px] font-semibold mb-1">
+                {msg.admin.inviteRole}
+              </label>
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value as AppRole)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               >
-                <option value="TEACHER">Teacher</option>
-                <option value="SUPER_ADMIN">Super Admin</option>
-                <option value="STUDENT">Student</option>
+                <option value="TEACHER">{msg.roles.TEACHER.label}</option>
+                <option value="SUPER_ADMIN">
+                  {msg.roles.SUPER_ADMIN.label}
+                </option>
+                <option value="STUDENT">{msg.roles.STUDENT.label}</option>
               </select>
             </div>
             <button
@@ -316,7 +332,7 @@ export function AdminStudentsPanel({
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
             >
               <Send className="w-3.5 h-3.5" />
-              {inviting ? "Inviting..." : "Send Invite Email"}
+              {inviting ? msg.admin.inviting : msg.admin.sendInviteBtn}
             </button>
           </form>
         )}
@@ -327,7 +343,7 @@ export function AdminStudentsPanel({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by student name, email, or learning goal..."
+              placeholder={msg.admin.searchPlaceholder}
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             />
           </div>
@@ -336,10 +352,24 @@ export function AdminStudentsPanel({
             onChange={(e) => setRoleFilter(e.target.value as "ALL" | AppRole)}
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
           >
-            <option value="ALL">All Roles ({users.length})</option>
-            <option value="STUDENT">Students ({users.filter((u) => u.role === "STUDENT").length})</option>
-            <option value="TEACHER">Teachers ({users.filter((u) => u.role === "TEACHER").length})</option>
-            <option value="SUPER_ADMIN">Super Admins ({users.filter((u) => u.role === "SUPER_ADMIN").length})</option>
+            <option value="ALL">
+              {formatMessage(msg.admin.allRoles, { n: users.length })}
+            </option>
+            <option value="STUDENT">
+              {formatMessage(msg.admin.studentsCount, {
+                n: users.filter((u) => u.role === "STUDENT").length,
+              })}
+            </option>
+            <option value="TEACHER">
+              {formatMessage(msg.admin.teachersCount, {
+                n: users.filter((u) => u.role === "TEACHER").length,
+              })}
+            </option>
+            <option value="SUPER_ADMIN">
+              {formatMessage(msg.admin.adminsCount, {
+                n: users.filter((u) => u.role === "SUPER_ADMIN").length,
+              })}
+            </option>
           </select>
         </div>
       </div>
@@ -347,17 +377,16 @@ export function AdminStudentsPanel({
       {/* Main grid: User list + clicked student inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div
-          className={`${
-            selectedUserId ? "lg:col-span-5" : "lg:col-span-12"
-          } space-y-2.5`}
+          className={`${selectedUserId ? "lg:col-span-5" : "lg:col-span-12"
+            } space-y-2.5`}
         >
           {loading && users.length === 0 ? (
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
-              Loading users...
+              {msg.admin.loadingUsers}
             </div>
           ) : filteredUsers.length === 0 ? (
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
-              No matching users found.
+              {msg.admin.noMatchingUsers}
             </div>
           ) : (
             filteredUsers.map((u) => {
@@ -376,44 +405,44 @@ export function AdminStudentsPanel({
                       inspectUser(u.id);
                     }
                   }}
-                  className={`rounded-2xl p-4 border cursor-pointer transition-colors space-y-3 ${
-                    isSelected
+                  className={`rounded-2xl p-4 border cursor-pointer transition-colors space-y-3 ${isSelected
                       ? "bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-400 dark:border-indigo-700"
                       : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700"
-                  }`}
+                    }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-bold truncate">
-                          {u.name || "Unnamed User"}
+                          {u.name || msg.common.unnamedUser}
                         </span>
                         {isSelf && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700">
-                            You
+                            {msg.common.you}
                           </span>
                         )}
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                            u.role === "SUPER_ADMIN"
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${u.role === "SUPER_ADMIN"
                               ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                               : u.role === "TEACHER"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
-                          }`}
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                            }`}
                         >
-                          {ROLE_META[u.role].label}
+                          {msg.roles[u.role].label}
                         </span>
                         {!u.isActive && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                            Suspended
+                            {msg.admin.suspendedBadge}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {u.email}
+                      </p>
                       {u.learningGoal && (
                         <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                          Goal: {u.learningGoal}
+                          {msg.common.goalPrefix} {u.learningGoal}
                         </p>
                       )}
                     </div>
@@ -431,35 +460,48 @@ export function AdminStudentsPanel({
                         }
                         className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs disabled:opacity-50"
                       >
-                        <option value="STUDENT">Student</option>
-                        <option value="TEACHER">Teacher</option>
-                        <option value="SUPER_ADMIN">Super Admin</option>
+                        <option value="STUDENT">
+                          {msg.roles.STUDENT.label}
+                        </option>
+                        <option value="TEACHER">
+                          {msg.roles.TEACHER.label}
+                        </option>
+                        <option value="SUPER_ADMIN">
+                          {msg.roles.SUPER_ADMIN.label}
+                        </option>
                       </select>
                       <button
                         type="button"
                         disabled={isSelf || updatingId === u.id}
-                        onClick={() => updateUser(u.id, { isActive: !u.isActive })}
-                        className={`px-2 py-1 rounded-lg text-xs font-semibold border disabled:opacity-50 ${
-                          u.isActive
+                        onClick={() =>
+                          updateUser(u.id, { isActive: !u.isActive })
+                        }
+                        className={`px-2 py-1 rounded-lg text-xs font-semibold border disabled:opacity-50 ${u.isActive
                             ? "border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800"
                             : "border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-800"
-                        }`}
+                          }`}
                       >
-                        {u.isActive ? "Suspend" : "Activate"}
+                        {u.isActive
+                          ? msg.admin.suspendBtn
+                          : msg.admin.activateBtn}
                       </button>
                     </div>
                   </div>
 
-                  {/* Summary Progress Bar */}
                   {summary ? (
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300">
                         <span className="font-semibold">
-                          Roadmap: {summary.percent}% ({summary.completed}/
-                          {summary.totalTopics} topics)
+                          {formatMessage(msg.admin.roadmapLine, {
+                            pct: summary.percent,
+                            done: summary.completed,
+                            total: summary.totalTopics,
+                          })}
                         </span>
                         <span>
-                          {summary.loggedHours.toFixed(1)}h · {summary.journalCount} logs
+                          {summary.loggedHours.toFixed(1)}
+                          {msg.common.hoursShort} · {summary.journalCount}{" "}
+                          {msg.common.logsWord}
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -471,7 +513,7 @@ export function AdminStudentsPanel({
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      No personal roadmap tracking saved yet — click to inspect.
+                      {msg.admin.noPersonalTracking}
                     </p>
                   )}
                 </div>
@@ -486,16 +528,22 @@ export function AdminStudentsPanel({
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
               <div>
                 <p className="text-xs font-bold uppercase text-indigo-600">
-                  Student Progress Inspector (Read-Only)
+                  {msg.admin.inspectorKicker}
                 </p>
                 <h3 className="text-lg font-bold">
-                  {detail?.user.name || detail?.user.email || "Loading..."}
+                  {detail?.user.name ||
+                    detail?.user.email ||
+                    msg.common.loading}
                 </h3>
                 {detail?.user && (
                   <p className="text-xs text-slate-500">
-                    {detail.user.email} · {ROLE_META[detail.user.role].label}
+                    {detail.user.email} · {msg.roles[detail.user.role].label}
                     {detail.updatedAt
-                      ? ` · Last updated ${new Date(detail.updatedAt).toLocaleString()}`
+                      ? ` · ${formatMessage(msg.admin.lastUpdated, {
+                        date: new Date(detail.updatedAt).toLocaleString(
+                          locale === "bn" ? "bn-BD" : undefined
+                        ),
+                      })}`
                       : ""}
                   </p>
                 )}
@@ -514,11 +562,13 @@ export function AdminStudentsPanel({
             </div>
 
             {detailLoading ? (
-              <p className="text-sm text-slate-500">Loading student roadmap data...</p>
+              <p className="text-sm text-slate-500">
+                {msg.admin.loadingDetail}
+              </p>
             ) : !detail?.data || !detail.stats ? (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-500 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
-                This user has not started tracking their personal roadmap yet.
+                {msg.admin.noDetailYet}
               </div>
             ) : (
               <div className="space-y-5">
@@ -532,10 +582,13 @@ export function AdminStudentsPanel({
                 {/* Recent Study Journal */}
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1.5">
-                    <BookOpenCheck className="w-3.5 h-3.5" /> Recent Study Journal
+                    <BookOpenCheck className="w-3.5 h-3.5" />{" "}
+                    {msg.admin.recentJournal}
                   </h4>
                   {detail.data.journal.length === 0 ? (
-                    <p className="text-xs text-slate-500">No study journal entries yet.</p>
+                    <p className="text-xs text-slate-500">
+                      {msg.admin.noJournalYet}
+                    </p>
                   ) : (
                     <div className="space-y-2 max-h-48 overflow-y-auto">
                       {detail.data.journal.slice(0, 10).map((entry) => (
@@ -546,7 +599,10 @@ export function AdminStudentsPanel({
                           <div className="flex justify-between font-semibold">
                             <span>{entry.topicTitle}</span>
                             <span className="text-slate-500">
-                              {entry.minutes}m · Confidence {entry.confidence}/5
+                              {formatMessage(msg.admin.confidenceLine, {
+                                mins: entry.minutes,
+                                conf: entry.confidence,
+                              })}
                             </span>
                           </div>
                           <p className="text-slate-600 dark:text-slate-300 mt-0.5">

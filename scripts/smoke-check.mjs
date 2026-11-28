@@ -61,8 +61,11 @@ async function main() {
     path: "/login",
     expectedStatus: 200,
     assertBody: (body) => {
-      if (!body.includes("Sign in to DevPath")) {
-        throw new Error("/login: expected 'Sign in to DevPath' marker in HTML");
+      if (
+        !body.includes("Sign in to DevPath") &&
+        !body.includes("ডেভপাথ-এ সাইন ইন করুন")
+      ) {
+        throw new Error("/login: expected localized sign-in title in HTML");
       }
     },
   });
@@ -71,8 +74,11 @@ async function main() {
     path: "/register",
     expectedStatus: 200,
     assertBody: (body) => {
-      if (!body.includes("Create your DevPath account")) {
-        throw new Error("/register: expected 'Create your DevPath account' marker in HTML");
+      if (
+        !body.includes("Create your DevPath account") &&
+        !body.includes("ডেভপাথ অ্যাকাউন্ট তৈরি করুন")
+      ) {
+        throw new Error("/register: expected localized register title in HTML");
       }
     },
   });

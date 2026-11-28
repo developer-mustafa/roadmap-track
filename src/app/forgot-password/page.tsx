@@ -11,8 +11,10 @@ import {
   AUTH_SUCCESS_CLASS,
   AuthShell,
 } from "@/components/AuthBackdrop";
+import { useLocale } from "@/lib/i18n/context";
 
 export default function ForgotPasswordPage() {
+  const { msg } = useLocale();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,15 +33,12 @@ export default function ForgotPasswordPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.error || "Could not send reset link.");
+        setError(json?.error || msg.auth.forgotError);
       } else {
-        setSentMessage(
-          json?.message ||
-            "If an active account exists for that email, a password reset link has been sent."
-        );
+        setSentMessage(json?.message || msg.auth.forgotDefaultSent);
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError(msg.auth.networkError);
     } finally {
       setLoading(false);
     }
@@ -47,15 +46,15 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Forgot your password?"
-      subtitle="Enter your email to receive a 30-minute reset link"
+      title={msg.auth.forgotTitle}
+      subtitle={msg.auth.forgotSubtitle}
     >
       {error && <div className={AUTH_ERROR_CLASS}>{error}</div>}
 
       {sentMessage && (
         <div className={AUTH_SUCCESS_CLASS}>
           <p className="flex items-center gap-1.5 font-semibold">
-            <Mail className="w-3.5 h-3.5" /> Check your inbox
+            <Mail className="w-3.5 h-3.5" /> {msg.auth.checkInbox}
           </p>
           <p>{sentMessage}</p>
         </div>
@@ -63,29 +62,28 @@ export default function ForgotPasswordPage() {
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className={AUTH_LABEL_CLASS}>Email</label>
+          <label className={AUTH_LABEL_CLASS}>{msg.common.email}</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder={msg.auth.emailPlaceholder}
             className={AUTH_INPUT_CLASS}
           />
         </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className={AUTH_BUTTON_CLASS}
-        >
-          {loading ? "Sending reset link..." : "Send Reset Link"}
+        <button type="submit" disabled={loading} className={AUTH_BUTTON_CLASS}>
+          {loading ? msg.auth.sendingResetLink : msg.auth.sendResetLink}
         </button>
       </form>
 
       <p className="text-xs text-center text-slate-300/80 pt-3 border-t border-white/10">
-        Remembered your password?{" "}
-        <Link href="/login" className="font-semibold text-indigo-300 hover:text-indigo-200 hover:underline">
-          Back to Sign In
+        {msg.auth.rememberedPassword}{" "}
+        <Link
+          href="/login"
+          className="font-semibold text-indigo-300 hover:text-indigo-200 hover:underline"
+        >
+          {msg.auth.backToSignIn}
         </Link>
       </p>
     </AuthShell>

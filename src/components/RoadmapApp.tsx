@@ -53,6 +53,9 @@ import {
   type TeachingStatus,
 } from "@/lib/role-info";
 import { computeRoadmapStats } from "@/lib/roadmap-stats";
+import { useLocale } from "@/lib/i18n/context";
+import { formatMessage } from "@/lib/i18n/messages";
+import { localizePhase, localizeTopic } from "@/lib/i18n/roadmap-bn";
 import {
   createInitialState,
   RoadmapPhase,
@@ -89,6 +92,7 @@ interface RoadmapAppProps {
 }
 
 export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
+  const { locale, msg } = useLocale();
   const [state, setState] = useState<RoadmapState>(() => createInitialState());
   const [hydrated, setHydrated] = useState(false);
   const [activeView, setActiveView] = useState<ViewTab>("roadmap");
@@ -106,6 +110,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
   const lastServerSigRef = useRef<string>("");
 
   const roleMeta = ROLE_META[currentUser.role] ?? ROLE_META.STUDENT;
+  const localizedRole = msg.roles[currentUser.role] ?? msg.roles.STUDENT;
   const storageKey = `${STORAGE_KEY}_${currentUser.id}`;
   const canTeach =
     currentUser.role === "TEACHER" || currentUser.role === "SUPER_ADMIN";
@@ -255,12 +260,16 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         body: JSON.stringify({ phases: globalPhases, teaching: nextTeaching }),
       });
       if (!res.ok) {
-        notify("Failed to save class teaching progress");
+        notify(msg.app.toasts.teachingSaveFailed);
         return;
       }
-      notify(`Class status updated: ${TEACHING_STATUS_META[status].label}`);
+      notify(
+        formatMessage(msg.app.toasts.teachingUpdated, {
+          label: msg.teachingStatus[status],
+        })
+      );
     } catch {
-      notify("Failed to save class teaching progress");
+      notify(msg.app.toasts.teachingSaveFailed);
     } finally {
       setSavingTeaching(false);
     }
@@ -296,13 +305,13 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         body: JSON.stringify({ data: state }),
       });
       if (!res.ok) {
-        notify("Cloud snapshot failed");
+        notify(msg.app.toasts.snapshotFailed);
         return;
       }
-      notify("Saved snapshot to Neon Object Storage");
+      notify(msg.app.toasts.snapshotSaved);
       await fetchSnapshots();
     } catch {
-      notify("Cloud snapshot failed");
+      notify(msg.app.toasts.snapshotFailed);
     } finally {
       setSavingSnapshot(false);
     }
@@ -312,16 +321,16 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
     try {
       const res = await fetch(`/api/storage/backups?key=${encodeURIComponent(key)}`);
       if (!res.ok) {
-        notify("Could not load snapshot");
+        notify(msg.app.toasts.snapshotLoadFailed);
         return;
       }
       const json = await res.json();
       if (json?.data?.phases && json?.data?.progress) {
         setState(json.data as RoadmapState);
-        notify("Restored snapshot from Neon Object Storage");
+        notify(msg.app.toasts.snapshotRestored);
       }
     } catch {
-      notify("Could not load snapshot");
+      notify(msg.app.toasts.snapshotLoadFailed);
     }
   };
 
@@ -332,10 +341,10 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
       });
       if (res.ok) {
         setSnapshots((prev) => prev.filter((s) => s.key !== key));
-        notify("Deleted cloud snapshot");
+        notify(msg.app.toasts.snapshotDeleted);
       }
     } catch {
-      notify("Delete failed");
+      notify(msg.app.toasts.deleteFailed);
     }
   };
 
@@ -418,7 +427,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
       });
       const json = await res.json();
       if (!res.ok || !json?.attachment) {
-        notify(json?.error || "File upload failed");
+        notify(json?.error || msg.app.toasts.uploadFailed);
         return;
       }
       setState((prev) => {
@@ -440,9 +449,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           },
         };
       });
-      notify("Uploaded evidence to Neon Object Storage");
+      notify(msg.app.toasts.uploadSuccess);
     } catch {
-      notify("File upload failed");
+      notify(msg.app.toasts.uploadFailed);
     } finally {
       setUploadingAttachment(false);
     }
@@ -455,10 +464,10 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
       if (res.ok && json?.url) {
         window.open(json.url, "_blank", "noopener,noreferrer");
       } else {
-        notify("Could not open file");
+        notify(msg.app.toasts.openFileFailed);
       }
     } catch {
-      notify("Could not open file");
+      notify(msg.app.toasts.openFileFailed);
     }
   };
 
@@ -468,7 +477,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         method: "DELETE",
       });
       if (!res.ok) {
-        notify("Could not delete file");
+        notify(msg.app.toasts.deleteFileFailed);
         return;
       }
       setState((prev) => {
@@ -485,9 +494,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           },
         };
       });
-      notify("Removed attachment");
+      notify(msg.app.toasts.removedAttachment);
     } catch {
-      notify("Could not delete file");
+      notify(msg.app.toasts.deleteFileFailed);
     }
   };
 
@@ -530,7 +539,13 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
     const cur = getProgress(topic.id).status;
     const next = order[(order.indexOf(cur) + 1) % order.length];
     setTopicStatus(topic, next);
-    if (next === "completed") notify(`Completed: ${topic.title}`);
+    if (next === "completed") {
+      notify(
+        formatMessage(msg.app.toasts.completedTopic, {
+          title: localizeTopic(topic, locale).title,
+        })
+      );
+    }
   };
 
   const toggleSkill = (topic: RoadmapTopic, idx: number) => {
@@ -595,7 +610,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         ],
       };
     });
-    notify(`Logged +${minutes} mins`);
+    notify(formatMessage(msg.app.toasts.quickLogged, { mins: minutes }));
   };
 
   const handleLogSubmit = (e: React.FormEvent) => {
@@ -639,7 +654,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
       };
     });
     setLogSummary("");
-    notify("Study session logged!");
+    notify(msg.app.toasts.sessionLogged);
   };
 
   const handleAddTopic = (e: React.FormEvent) => {
@@ -679,7 +694,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
     setNewSkills("");
     setNewProject("");
     setShowAddModal(false);
-    notify(`Added "${topic.title}"`);
+    notify(formatMessage(msg.app.toasts.addedTopic, { title: topic.title }));
   };
 
   const exportJson = () => {
@@ -692,7 +707,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
     a.download = `devpath-roadmap-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    notify("Exported JSON backup");
+    notify(msg.app.toasts.exportedBackup);
   };
 
   const importJson = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -704,10 +719,10 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         const parsed = JSON.parse(String(reader.result)) as RoadmapState;
         if (parsed?.phases && parsed?.progress) {
           setState(parsed);
-          notify("Imported progress backup");
+          notify(msg.app.toasts.importedBackup);
         }
       } catch {
-        notify("Invalid JSON file");
+        notify(msg.app.toasts.invalidJson);
       }
     };
     reader.readAsText(file);
@@ -730,10 +745,10 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
             </div>
             <div className="leading-tight">
               <h1 className="text-base font-extrabold tracking-tight whitespace-nowrap">
-                DevPath
+                {msg.brand.shortName}
               </h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden xl:block whitespace-nowrap">
-                Web Development Roadmap
+                {msg.brand.tagline}
               </p>
             </div>
           </div>
@@ -741,12 +756,12 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           <nav className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl shrink-0">
             {(
               [
-                ["roadmap", "Roadmap", GitBranch],
-                ["profile", "Profile", User],
-                ["journey", "Journey", TrendingUp],
-                ["manage", "Manage", SlidersHorizontal],
+                ["roadmap", msg.app.tabs.roadmap, GitBranch],
+                ["profile", msg.app.tabs.profile, User],
+                ["journey", msg.app.tabs.journey, TrendingUp],
+                ["manage", msg.app.tabs.manage, SlidersHorizontal],
                 ...(isSuperAdmin
-                  ? ([["admin", "Admin", Users]] as const)
+                  ? ([["admin", msg.app.tabs.admin, Users]] as const)
                   : []),
               ] as const
             ).map(([key, label, Icon]) => (
@@ -767,26 +782,26 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
 
           <div className="flex items-center gap-2 shrink-0">
             <span
-              title="Neon Realtime live SQL sync status"
+              title={msg.app.liveTooltip}
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${liveStatus === "live"
                   ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                 }`}
             >
               <Radio className="w-3 h-3 shrink-0" />
-              {liveStatus === "live" ? "Live" : liveStatus}
+              {msg.app.liveStatuses[liveStatus] ?? liveStatus}
             </span>
             <button
               type="button"
               onClick={() => setShowCapabilities((v) => !v)}
-              title="Show or hide your role permissions"
+              title={msg.app.roleButtonTooltip}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${showCapabilities
                   ? "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300"
                   : "border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
                 }`}
             >
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span className="hidden lg:inline">{roleMeta.label}</span>
+              <span className="hidden lg:inline">{localizedRole.label}</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${showCapabilities ? "rotate-180" : ""
                   }`}
@@ -798,7 +813,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
             >
               <Plus className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Add Topic</span>
+              <span className="hidden sm:inline">{msg.app.addTopic}</span>
             </button>
             <button
               type="button"
@@ -809,7 +824,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 }))
               }
               className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-              aria-label="Toggle theme"
+              aria-label={msg.app.toggleTheme}
             >
               {state.theme === "dark" ? (
                 <Sun className="w-4 h-4" />
@@ -823,12 +838,12 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         <div className="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center gap-1.5 overflow-x-auto">
           {(
             [
-              ["roadmap", "Roadmap", GitBranch],
-              ["profile", "Profile", User],
-              ["journey", "Journey", TrendingUp],
-              ["manage", "Manage", SlidersHorizontal],
+              ["roadmap", msg.app.tabs.roadmap, GitBranch],
+              ["profile", msg.app.tabs.profile, User],
+              ["journey", msg.app.tabs.journey, TrendingUp],
+              ["manage", msg.app.tabs.manage, SlidersHorizontal],
               ...(isSuperAdmin
-                ? ([["admin", "Admin", Users]] as const)
+                ? ([["admin", msg.app.tabs.admin, Users]] as const)
                 : []),
             ] as const
           ).map(([key, label, Icon]) => (
@@ -857,14 +872,14 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                     <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                    Your Role: {roleMeta.label}
+                    {msg.app.yourRole} {localizedRole.label}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     ({currentUser.email})
                   </span>
                 </div>
                 <p className="text-xs text-slate-700 dark:text-slate-300">
-                  {roleMeta.summary}
+                  {localizedRole.summary}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -877,14 +892,14 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
                   >
-                    <Users className="w-3.5 h-3.5" /> Inspect Students &amp; Roles
+                    <Users className="w-3.5 h-3.5" /> {msg.app.inspectStudentsBtn}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setShowCapabilities(false)}
                   className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 hover:bg-white text-slate-600"
-                  aria-label="Hide role permissions"
+                  aria-label={msg.app.hidePermissionsLabel}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -892,7 +907,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
             </div>
 
             <ul className="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-              {roleMeta.capabilities.map((cap) => (
+              {localizedRole.capabilities.map((cap) => (
                 <li key={cap} className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{cap}</span>
@@ -907,21 +922,33 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Teacher Class Teaching Progress (Live)
+                {msg.app.classStripTitle}
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                <strong className="text-emerald-600">{teachingStats.taught} Taught</strong> ·{" "}
-                <strong className="text-sky-600">{teachingStats.teachingNow} Teaching Now</strong> ·{" "}
-                <span>{teachingStats.upcoming} Upcoming</span>
-                {canTeach
-                  ? " — Click any topic to update class status & teacher notes."
-                  : " — Your personal checklist below stays private to you."}
+                <strong className="text-emerald-600">
+                  {formatMessage(msg.app.taughtCount, { n: teachingStats.taught })}
+                </strong>{" "}
+                ·{" "}
+                <strong className="text-sky-600">
+                  {formatMessage(msg.app.teachingNowCount, {
+                    n: teachingStats.teachingNow,
+                  })}
+                </strong>{" "}
+                ·{" "}
+                <span>
+                  {formatMessage(msg.app.upcomingCount, {
+                    n: teachingStats.upcoming,
+                  })}
+                </span>
+                {canTeach ? msg.app.canTeachHint : msg.app.studentHint}
               </p>
             </div>
             <div className="w-full sm:w-56 shrink-0">
               <div className="flex justify-between text-xs mb-1">
-                <span className="font-semibold">Class Covered</span>
-                <span className="font-bold text-emerald-600">{teachingStats.percent}%</span>
+                <span className="font-semibold">{msg.app.classCovered}</span>
+                <span className="font-bold text-emerald-600">
+                  {teachingStats.percent}%
+                </span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div
@@ -935,7 +962,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           {teachingStats.activeTopics.length > 0 && (
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase text-sky-600">
-                In Class Now:
+                {msg.app.inClassNow}
               </span>
               {teachingStats.activeTopics.map((t) => (
                 <button
@@ -947,7 +974,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   }}
                   className="px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-semibold hover:bg-sky-100"
                 >
-                  {t.title} →
+                  {localizeTopic(t, locale).title} →
                 </button>
               ))}
             </div>
@@ -958,13 +985,16 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Overall Progress</span>
+              <span>{msg.app.kpiOverall}</span>
               <Award className="w-4 h-4 text-indigo-600" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-2xl font-extrabold">{stats.percent}%</span>
               <span className="text-xs text-slate-500">
-                {stats.completed}/{stats.totalTopics} topics
+                {formatMessage(msg.app.kpiTopicsOf, {
+                  done: stats.completed,
+                  total: stats.totalTopics,
+                })}
               </span>
             </div>
             <div className="mt-2.5 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -977,41 +1007,56 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Sub-Skills Mastered</span>
+              <span>{msg.app.kpiSkills}</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-2xl font-extrabold">{stats.doneSkills}</span>
-              <span className="text-xs text-slate-500">of {stats.totalSkills}</span>
-            </div>
-            <p className="mt-2 text-xs text-amber-600">{stats.inProgress} in progress</p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Study Time &amp; Streak</span>
-              <Flame className="w-4 h-4 text-orange-500" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold">
-                {stats.loggedHours.toFixed(1)}h
+              <span className="text-xs text-slate-500">
+                {formatMessage(msg.app.kpiOfTotal, { total: stats.totalSkills })}
               </span>
-              <span className="text-xs text-slate-500">/ {stats.plannedHours}h</span>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {studyMetrics.streak}d streak · {studyMetrics.weekHours.toFixed(1)}h this week ({state.journal.length} logs)
+            <p className="mt-2 text-xs text-amber-600">
+              {formatMessage(msg.app.kpiInProgress, { n: stats.inProgress })}
             </p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Current Focus</span>
+              <span>{msg.app.kpiStudyStreak}</span>
+              <Flame className="w-4 h-4 text-orange-500" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold">
+                {stats.loggedHours.toFixed(1)}
+                {msg.common.hoursShort}
+              </span>
+              <span className="text-xs text-slate-500">
+                / {stats.plannedHours}
+                {msg.common.hoursShort}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {formatMessage(msg.app.kpiStreakSummary, {
+                streak: studyMetrics.streak,
+                hours: studyMetrics.weekHours.toFixed(1),
+                logs: state.journal.length,
+              })}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>{msg.app.kpiFocus}</span>
               <Compass className="w-4 h-4 text-violet-600" />
             </div>
             <p className="mt-2 text-sm font-bold truncate">
               {stats.nextFocus
-                ? `Phase ${stats.nextFocus.phase.step}: ${stats.nextFocus.phase.badge}`
-                : "All Complete!"}
+                ? formatMessage(msg.app.phaseBadgePrefix, {
+                    step: stats.nextFocus.phase.step,
+                    badge: localizePhase(stats.nextFocus.phase, locale).badge,
+                  })
+                : msg.app.kpiAllDone}
             </p>
             {stats.nextFocus && (
               <button
@@ -1019,7 +1064,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 onClick={() => setActiveTopicId(stats.nextFocus!.topic.id)}
                 className="mt-1 text-xs font-semibold text-indigo-600 hover:underline truncate block"
               >
-                Next: {stats.nextFocus.topic.title} →
+                {formatMessage(msg.app.kpiNextTopic, {
+                  title: localizeTopic(stats.nextFocus.topic, locale).title,
+                })}
               </button>
             )}
           </div>
@@ -1035,7 +1082,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   <input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search topics, skills, or frameworks..."
+                    placeholder={msg.app.searchPlaceholder}
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
                 </div>
@@ -1044,30 +1091,30 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   onChange={(e) => setStatusFilter(e.target.value as "all" | TopicStatus)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                 >
-                  <option value="all">My Status: All</option>
-                  <option value="not-started">Not Started</option>
-                  <option value="in-progress">In Progress</option>
-                  <option value="completed">Completed</option>
+                  <option value="all">{msg.app.myStatusAll}</option>
+                  <option value="not-started">{msg.topicStatus["not-started"]}</option>
+                  <option value="in-progress">{msg.topicStatus["in-progress"]}</option>
+                  <option value="completed">{msg.topicStatus.completed}</option>
                 </select>
                 <select
                   value={classFilter}
                   onChange={(e) => setClassFilter(e.target.value as "all" | TeachingStatus)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                 >
-                  <option value="all">Class Status: All</option>
-                  <option value="TEACHING_NOW">Teaching Now</option>
-                  <option value="TAUGHT">Taught</option>
-                  <option value="UPCOMING">Upcoming</option>
+                  <option value="all">{msg.app.classStatusAll}</option>
+                  <option value="TEACHING_NOW">{msg.teachingStatus.TEACHING_NOW}</option>
+                  <option value="TAUGHT">{msg.teachingStatus.TAUGHT}</option>
+                  <option value="UPCOMING">{msg.teachingStatus.UPCOMING}</option>
                 </select>
                 <select
                   value={levelFilter}
                   onChange={(e) => setLevelFilter(e.target.value as "all" | TopicLevel)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                 >
-                  <option value="all">All Levels</option>
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Advanced">Advanced</option>
+                  <option value="all">{msg.app.allLevels}</option>
+                  <option value="Beginner">{msg.topicLevel.Beginner}</option>
+                  <option value="Intermediate">{msg.topicLevel.Intermediate}</option>
+                  <option value="Advanced">{msg.topicLevel.Advanced}</option>
                 </select>
               </div>
 
@@ -1080,28 +1127,33 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                     }`}
                 >
-                  All Phases
+                  {msg.app.allPhases}
                 </button>
-                {state.phases.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPhaseFilter(p.id)}
-                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${phaseFilter === p.id
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                      }`}
-                  >
-                    {p.step}. {p.badge}
-                  </button>
-                ))}
+                {state.phases.map((rawPhase) => {
+                  const p = localizePhase(rawPhase, locale);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPhaseFilter(p.id)}
+                      className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${phaseFilter === p.id
+                          ? "bg-indigo-600 text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                        }`}
+                    >
+                      {p.step}. {p.badge}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {state.phases.map((phase) => {
-              if (phaseFilter !== "all" && phase.id !== phaseFilter) return null;
+            {state.phases.map((rawPhase) => {
+              if (phaseFilter !== "all" && rawPhase.id !== phaseFilter) return null;
+              const phase = localizePhase(rawPhase, locale);
               const q = searchQuery.trim().toLowerCase();
-              const topics = phase.topics.filter((t) => {
+              const topics = rawPhase.topics.filter((rawTopic) => {
+                const t = localizeTopic(rawTopic, locale);
                 const prog = getProgress(t.id);
                 const teachSt: TeachingStatus = teachingMap[t.id]?.status ?? "UPCOMING";
                 if (statusFilter !== "all" && prog.status !== statusFilter) return false;
@@ -1109,7 +1161,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 if (levelFilter !== "all" && t.level !== levelFilter) return false;
                 if (
                   q &&
-                  !`${phase.title} ${t.title} ${t.summary} ${t.skills.join(" ")}`
+                  !`${rawPhase.title} ${phase.title} ${rawTopic.title} ${t.title} ${rawTopic.summary} ${t.summary} ${rawTopic.skills.join(" ")} ${t.skills.join(" ")}`
                     .toLowerCase()
                     .includes(q)
                 ) {
@@ -1182,7 +1234,8 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
 
                   {!collapsed && (
                     <div className="px-4 sm:px-5 pb-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {topics.map((topic) => {
+                      {topics.map((rawTopic) => {
+                        const topic = localizeTopic(rawTopic, locale);
                         const prog = getProgress(topic.id);
                         const isDone = prog.status === "completed";
                         const isInProg = prog.status === "in-progress";
@@ -1196,8 +1249,8 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                           >
                             <button
                               type="button"
-                              onClick={() => cycleTopicStatus(topic)}
-                              title="Toggle your personal learning status"
+                              onClick={() => cycleTopicStatus(rawTopic)}
+                              title={msg.app.topicToggleTitle}
                               className={`mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isDone
                                   ? "bg-emerald-500 border-emerald-500 text-white"
                                   : isInProg
@@ -1220,9 +1273,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                                 </button>
                                 <span
                                   className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${teachMeta.badgeClass}`}
-                                  title="Teacher class status"
+                                  title={msg.app.drawerClassTitle}
                                 >
-                                  Class: {teachMeta.label}
+                                  {msg.app.classBadgePrefix} {msg.teachingStatus[teachStatus]}
                                 </span>
                               </div>
                               <p className="mt-1 text-xs text-slate-500 line-clamp-2">
@@ -1230,19 +1283,20 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                               </p>
                               {teach?.teacherNote && (
                                 <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-300 line-clamp-1">
-                                  Teacher note: {teach.teacherNote}
+                                  {msg.app.teacherNotePrefix} {teach.teacherNote}
                                 </p>
                               )}
                               {teachStatus !== "UPCOMING" && prog.status === "not-started" && (
                                 <p className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                  Catch up: covered in class, not started by you yet
+                                  {msg.app.catchUpNotice}
                                 </p>
                               )}
                               <div className="mt-2.5 flex items-center justify-between text-xs text-slate-500">
                                 <span className="inline-flex items-center gap-1">
                                   <ListChecks className="w-3.5 h-3.5" />
                                   {prog.checkedSkills.length}/{topic.skills.length} · ~
-                                  {topic.hours}h
+                                  {topic.hours}
+                                  {msg.common.hoursShort}
                                   {prog.notes.trim() && (
                                     <StickyNote className="w-3.5 h-3.5 text-indigo-500 ml-1" />
                                   )}
@@ -1252,7 +1306,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                                   onClick={() => setActiveTopicId(topic.id)}
                                   className="font-semibold text-indigo-600 inline-flex items-center gap-0.5"
                                 >
-                                  Open <ChevronRight className="w-3.5 h-3.5" />
+                                  {msg.common.open} <ChevronRight className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
@@ -1272,7 +1326,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 h-fit">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <BookOpenCheck className="w-4 h-4 text-indigo-600" /> Log Learning Session
+                <BookOpenCheck className="w-4 h-4 text-indigo-600" /> {msg.app.journalLogTitle}
               </h2>
               <form onSubmit={handleLogSubmit} className="mt-4 space-y-3">
                 <select
@@ -1280,15 +1334,27 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   onChange={(e) => setLogTopicId(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                 >
-                  {state.phases.map((p) => (
-                    <optgroup key={p.id} label={`Phase ${p.step}: ${p.title}`}>
-                      {p.topics.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  {state.phases.map((rawPhase) => {
+                    const p = localizePhase(rawPhase, locale);
+                    return (
+                      <optgroup
+                        key={p.id}
+                        label={formatMessage(msg.app.phaseBadgePrefix, {
+                          step: p.step,
+                          badge: p.title,
+                        })}
+                      >
+                        {rawPhase.topics.map((rawTopic) => {
+                          const t = localizeTopic(rawTopic, locale);
+                          return (
+                            <option key={t.id} value={t.id}>
+                              {t.title}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    );
+                  })}
                 </select>
                 <div className="grid grid-cols-2 gap-3">
                   <input
@@ -1306,7 +1372,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>
-                        Confidence {n}/5
+                        {formatMessage(msg.app.confidenceOpt, { n })}
                       </option>
                     ))}
                   </select>
@@ -1316,23 +1382,25 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   required
                   value={logSummary}
                   onChange={(e) => setLogSummary(e.target.value)}
-                  placeholder="What did you learn or build today?"
+                  placeholder={msg.app.journalSummaryPlaceholder}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                 />
                 <button
                   type="submit"
                   className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
                 >
-                  Save Session
+                  {msg.app.saveSessionBtn}
                 </button>
               </form>
             </div>
 
             <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3">
-              <h2 className="text-base font-bold">Learning Journal ({state.journal.length})</h2>
+              <h2 className="text-base font-bold">
+                {formatMessage(msg.app.journalListTitle, { n: state.journal.length })}
+              </h2>
               {state.journal.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">
-                  No study sessions logged yet. Add your first entry on the left!
+                  {msg.app.journalEmpty}
                 </p>
               ) : (
                 state.journal.map((entry) => (
@@ -1344,7 +1412,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                       <p className="text-sm font-semibold">{entry.topicTitle}</p>
                       <p className="text-xs text-slate-500 mt-1">{entry.summary}</p>
                       <p className="text-[11px] text-slate-400 mt-1 inline-flex items-center gap-2">
-                        <span>{entry.minutes} mins</span>
+                        <span>
+                          {formatMessage(msg.app.minutesLabel, { n: entry.minutes })}
+                        </span>
                         <span className="inline-flex items-center gap-0.5">
                           <Star className="w-3 h-3 text-amber-500" /> {entry.confidence}/5
                         </span>
@@ -1373,17 +1443,17 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
         {activeView === "manage" && (
           <section className="space-y-5">
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
-              <h2 className="text-base font-bold">Backup &amp; Reset</h2>
+              <h2 className="text-base font-bold">{msg.app.backupResetTitle}</h2>
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={exportJson}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold"
                 >
-                  <Download className="w-4 h-4" /> Export JSON
+                  <Download className="w-4 h-4" /> {msg.app.exportJson}
                 </button>
                 <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold cursor-pointer">
-                  <Upload className="w-4 h-4" /> Import JSON
+                  <Upload className="w-4 h-4" /> {msg.app.importJson}
                   <input
                     type="file"
                     accept="application/json"
@@ -1395,11 +1465,11 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                   type="button"
                   onClick={() => {
                     setState(createInitialState());
-                    notify("Progress reset");
+                    notify(msg.app.toasts.progressReset);
                   }}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-300 text-rose-600 text-sm font-semibold"
                 >
-                  <RotateCcw className="w-4 h-4" /> Reset All
+                  <RotateCcw className="w-4 h-4" /> {msg.app.resetAll}
                 </button>
               </div>
             </div>
@@ -1408,10 +1478,10 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold flex items-center gap-2">
-                    <Cloud className="w-4 h-4 text-indigo-600" /> Cloud Snapshots (Neon Object Storage)
+                    <Cloud className="w-4 h-4 text-indigo-600" /> {msg.app.cloudSnapshotsTitle}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Store and restore roadmap JSON snapshots in your Neon Object Storage bucket.
+                    {msg.app.cloudSnapshotsDesc}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1422,7 +1492,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${snapshotsLoading ? "animate-spin" : ""}`} />
-                    Refresh
+                    {msg.common.refresh}
                   </button>
                   <button
                     type="button"
@@ -1431,14 +1501,14 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
                   >
                     <Cloud className="w-3.5 h-3.5" />
-                    {savingSnapshot ? "Saving..." : "Save Cloud Snapshot"}
+                    {savingSnapshot ? msg.app.savingSnapshot : msg.app.saveCloudSnapshot}
                   </button>
                 </div>
               </div>
 
               {snapshots.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  {snapshotsLoading ? "Loading snapshots..." : "No cloud snapshots saved yet."}
+                  {snapshotsLoading ? msg.app.loadingSnapshots : msg.app.noSnapshots}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1459,7 +1529,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                           onClick={() => restoreCloudSnapshot(snap.key)}
                           className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
                         >
-                          Restore
+                          {msg.common.restore}
                         </button>
                         <a
                           href={snap.url}
@@ -1467,13 +1537,13 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                           rel="noreferrer"
                           className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
                         >
-                          Download
+                          {msg.common.download}
                         </a>
                         <button
                           type="button"
                           onClick={() => deleteCloudSnapshot(snap.key)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"
-                          aria-label="Delete snapshot"
+                          aria-label={msg.common.delete}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1501,426 +1571,442 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
       </main>
 
       {/* Topic Drawer */}
-      {activeRecord && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="absolute inset-0 bg-slate-950/50"
-            onClick={() => setActiveTopicId(null)}
-          />
-          <div className="relative w-full max-w-xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start">
-              <div>
-                <p className="text-xs font-semibold text-indigo-600">
-                  Phase {activeRecord.phase.step} · {activeRecord.phase.title}
-                </p>
-                <h2 className="text-lg font-bold">{activeRecord.topic.title}</h2>
+      {activeRecord && (() => {
+        const drawerPhase = localizePhase(activeRecord.phase, locale);
+        const drawerTopic = localizeTopic(activeRecord.topic, locale);
+        const entry = teachingMap[drawerTopic.id];
+        const currentStatus: TeachingStatus = entry?.status ?? "UPCOMING";
+        const meta = TEACHING_STATUS_META[currentStatus];
+
+        return (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <div
+              className="absolute inset-0 bg-slate-950/50"
+              onClick={() => setActiveTopicId(null)}
+            />
+            <div className="relative w-full max-w-xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col">
+              <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start">
+                <div>
+                  <p className="text-xs font-semibold text-indigo-600">
+                    {formatMessage(msg.app.phaseBadgePrefix, {
+                      step: drawerPhase.step,
+                      badge: drawerPhase.title,
+                    })}
+                  </p>
+                  <h2 className="text-lg font-bold">{drawerTopic.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTopicId(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveTopicId(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 overflow-y-auto space-y-5 flex-1">
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {activeRecord.topic.summary}
-              </p>
+              <div className="p-5 overflow-y-auto space-y-5 flex-1">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {drawerTopic.summary}
+                </p>
 
-              {/* Teacher Class Teaching Status */}
-              {(() => {
-                const entry = teachingMap[activeRecord.topic.id];
-                const currentStatus: TeachingStatus = entry?.status ?? "UPCOMING";
-                const meta = TEACHING_STATUS_META[currentStatus];
-                return (
-                  <div className="rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/60 dark:bg-sky-950/25 p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase text-sky-800 dark:text-sky-300">
-                        Class Teaching Progress (Teacher)
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
+                {/* Teacher Class Teaching Status */}
+                <div className="rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/60 dark:bg-sky-950/25 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase text-sky-800 dark:text-sky-300">
+                      {msg.app.drawerClassTitle}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
+                    >
+                      {msg.teachingStatus[currentStatus]}
+                    </span>
+                  </div>
 
-                    {canTeach ? (
-                      <>
-                        <div className="flex gap-2">
-                          {(["UPCOMING", "TEACHING_NOW", "TAUGHT"] as TeachingStatus[]).map(
-                            (st) => (
-                              <button
-                                key={st}
-                                type="button"
-                                disabled={savingTeaching}
-                                onClick={() =>
-                                  saveTeachingProgress(
-                                    activeRecord.topic.id,
-                                    st,
-                                    drawerTeacherNote
-                                  )
-                                }
-                                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border ${currentStatus === st
-                                    ? "bg-sky-600 text-white border-sky-600"
-                                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
-                                  }`}
-                              >
-                                {TEACHING_STATUS_META[st].label}
-                              </button>
-                            )
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            value={drawerTeacherNote}
-                            onChange={(e) => setDrawerTeacherNote(e.target.value)}
-                            placeholder="Class note for students (e.g. homework, recording link)..."
-                            className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                          />
-                          <button
-                            type="button"
-                            disabled={savingTeaching}
-                            onClick={() =>
-                              saveTeachingProgress(
-                                activeRecord.topic.id,
-                                currentStatus,
-                                drawerTeacherNote
-                              )
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-semibold"
-                          >
-                            Save Note
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
-                        {entry?.teacherNote ? (
-                          <p>
-                            <strong>Teacher Note:</strong> {entry.teacherNote}
-                          </p>
-                        ) : (
-                          <p className="text-slate-500">No class note added yet.</p>
+                  {canTeach ? (
+                    <>
+                      <div className="flex gap-2">
+                        {(["UPCOMING", "TEACHING_NOW", "TAUGHT"] as TeachingStatus[]).map(
+                          (st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={savingTeaching}
+                              onClick={() =>
+                                saveTeachingProgress(
+                                  drawerTopic.id,
+                                  st,
+                                  drawerTeacherNote
+                                )
+                              }
+                              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border ${currentStatus === st
+                                  ? "bg-sky-600 text-white border-sky-600"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                                }`}
+                            >
+                              {msg.teachingStatus[st]}
+                            </button>
+                          )
                         )}
                       </div>
-                    )}
+                      <div className="flex gap-2">
+                        <input
+                          value={drawerTeacherNote}
+                          onChange={(e) => setDrawerTeacherNote(e.target.value)}
+                          placeholder={msg.app.drawerTeacherPlaceholder}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingTeaching}
+                          onClick={() =>
+                            saveTeachingProgress(
+                              drawerTopic.id,
+                              currentStatus,
+                              drawerTeacherNote
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-semibold"
+                        >
+                          {msg.app.saveNote}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                      {entry?.teacherNote ? (
+                        <p>
+                          <strong>{msg.app.teacherNotePrefix}</strong> {entry.teacherNote}
+                        </p>
+                      ) : (
+                        <p className="text-slate-500">{msg.app.noTeacherNote}</p>
+                      )}
+                    </div>
+                  )}
 
-                    {entry?.updatedBy && (
-                      <p className="text-[11px] text-slate-500">
-                        Updated by {entry.updatedBy}
-                        {entry.updatedAt
-                          ? ` · ${new Date(entry.updatedAt).toLocaleString()}`
-                          : ""}
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
-
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase text-slate-500">
-                  Your Personal Tracking Status
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                {(["not-started", "in-progress", "completed"] as TopicStatus[]).map(
-                  (st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setTopicStatus(activeRecord.topic, st)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${getProgress(activeRecord.topic.id).status === st
-                          ? "bg-indigo-600 text-white border-indigo-600"
-                          : "border-slate-200 dark:border-slate-700"
-                        }`}
-                    >
-                      {st.replace("-", " ")}
-                    </button>
-                  )
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-slate-500">Sub-Skills</p>
-                {activeRecord.topic.skills.map((skill, idx) => {
-                  const checked = getProgress(
-                    activeRecord.topic.id
-                  ).checkedSkills.includes(idx);
-                  return (
-                    <label
-                      key={skill}
-                      className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSkill(activeRecord.topic, idx)}
-                      />
-                      <span className={`text-sm ${checked ? "line-through text-slate-400" : ""}`}>
-                        {skill}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 text-xs space-y-2.5">
-                <div className="font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
-                  <Hammer className="w-3.5 h-3.5" /> Mini-Project &amp; Evidence
+                  {entry?.updatedBy && (
+                    <p className="text-[11px] text-slate-500">
+                      {formatMessage(msg.app.updatedBy, { by: entry.updatedBy })}
+                      {entry.updatedAt
+                        ? ` · ${new Date(entry.updatedAt).toLocaleString(
+                            locale === "bn" ? "bn-BD" : undefined
+                          )}`
+                        : ""}
+                    </p>
+                  )}
                 </div>
-                <p>{activeRecord.topic.project}</p>
+
+                <div className="space-y-1">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    {msg.app.personalTrackingTitle}
+                  </p>
+                </div>
 
                 <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={getProgress(activeRecord.topic.id).projectUrl ?? ""}
+                  {(["not-started", "in-progress", "completed"] as TopicStatus[]).map(
+                    (st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setTopicStatus(activeRecord.topic, st)}
+                        className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${getProgress(drawerTopic.id).status === st
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "border-slate-200 dark:border-slate-700"
+                          }`}
+                      >
+                        {msg.topicStatus[st]}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    {msg.app.subSkillsTitle}
+                  </p>
+                  {drawerTopic.skills.map((skill, idx) => {
+                    const checked = getProgress(
+                      drawerTopic.id
+                    ).checkedSkills.includes(idx);
+                    return (
+                      <label
+                        key={`${idx}-${skill}`}
+                        className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSkill(activeRecord.topic, idx)}
+                        />
+                        <span className={`text-sm ${checked ? "line-through text-slate-400" : ""}`}>
+                          {skill}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 text-xs space-y-2.5">
+                  <div className="font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+                    <Hammer className="w-3.5 h-3.5" /> {msg.app.miniProjectTitle}
+                  </div>
+                  <p>{drawerTopic.project}</p>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={getProgress(drawerTopic.id).projectUrl ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setState((prev) => ({
+                          ...prev,
+                          progress: {
+                            ...prev.progress,
+                            [drawerTopic.id]: {
+                              ...getProgress(drawerTopic.id),
+                              projectUrl: val,
+                            },
+                          },
+                        }));
+                      }}
+                      placeholder={msg.app.projectUrlPlaceholder}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    {getProgress(drawerTopic.id).projectUrl?.trim() && (
+                      <a
+                        href={getProgress(drawerTopic.id).projectUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                      >
+                        {msg.common.open} <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer">
+                      <Paperclip className="w-3.5 h-3.5 text-indigo-600" />
+                      {uploadingAttachment ? msg.app.uploading : msg.app.attachFileBtn}
+                      <input
+                        type="file"
+                        disabled={uploadingAttachment}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) uploadTopicAttachment(drawerTopic.id, file);
+                          e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <span className="text-[11px] text-slate-500">
+                      {msg.app.storageHint}
+                    </span>
+                  </div>
+
+                  {(getProgress(drawerTopic.id).attachments ?? []).length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {(getProgress(drawerTopic.id).attachments ?? []).map((att) => (
+                        <div
+                          key={att.key}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openTopicAttachment(att.key)}
+                            className="text-left text-xs font-semibold text-indigo-600 hover:underline truncate"
+                          >
+                            📎 {att.name} ({(att.size / 1024).toFixed(1)} KB)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteTopicAttachment(drawerTopic.id, att.key)}
+                            className="text-slate-400 hover:text-rose-500"
+                            aria-label={msg.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Focus Study Timer + Quick Log */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-sky-600" /> {msg.app.focusTimerTitle}
+                    </span>
+                    <span className="font-mono text-sm font-bold">
+                      {String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:
+                      {String(timerSeconds % 60).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTimerRunning((r) => !r)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+                    >
+                      {timerRunning ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" /> {msg.app.pause}
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5" /> {msg.app.startFocus}
+                        </>
+                      )}
+                    </button>
+                    {timerSeconds > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const mins = Math.max(1, Math.round(timerSeconds / 60));
+                          quickLog(activeRecord.topic, mins);
+                          setTimerRunning(false);
+                          setTimerSeconds(0);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        <Square className="w-3 h-3" />{" "}
+                        {formatMessage(msg.app.logAndReset, {
+                          mins: Math.max(1, Math.round(timerSeconds / 60)),
+                        })}
+                      </button>
+                    )}
+                    {[15, 30, 60].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => quickLog(activeRecord.topic, m)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                      >
+                        +{m}
+                        {msg.common.minutesShort}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    {msg.app.notesTitle}
+                  </p>
+                  <textarea
+                    rows={4}
+                    value={getProgress(drawerTopic.id).notes}
                     onChange={(e) => {
                       const val = e.target.value;
                       setState((prev) => ({
                         ...prev,
                         progress: {
                           ...prev.progress,
-                          [activeRecord.topic.id]: {
-                            ...getProgress(activeRecord.topic.id),
-                            projectUrl: val,
+                          [drawerTopic.id]: {
+                            ...getProgress(drawerTopic.id),
+                            notes: val,
                           },
                         },
                       }));
                     }}
-                    placeholder="Paste GitHub repo or live demo URL..."
-                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs"
+                    placeholder={msg.app.notesPlaceholder}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
-                  {getProgress(activeRecord.topic.id).projectUrl?.trim() && (
-                    <a
-                      href={getProgress(activeRecord.topic.id).projectUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
-                    >
-                      Open <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer">
-                    <Paperclip className="w-3.5 h-3.5 text-indigo-600" />
-                    {uploadingAttachment ? "Uploading..." : "Attach File / Screenshot"}
-                    <input
-                      type="file"
-                      disabled={uploadingAttachment}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) uploadTopicAttachment(activeRecord.topic.id, file);
-                        e.target.value = "";
-                      }}
-                      className="hidden"
-                    />
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    Stored in Neon Object Storage (max 10 MB)
-                  </span>
-                </div>
-
-                {(getProgress(activeRecord.topic.id).attachments ?? []).length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    {(getProgress(activeRecord.topic.id).attachments ?? []).map((att) => (
-                      <div
-                        key={att.key}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => openTopicAttachment(att.key)}
-                          className="text-left text-xs font-semibold text-indigo-600 hover:underline truncate"
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    {msg.app.bookmarksTitle}
+                  </p>
+                  {getProgress(drawerTopic.id).resources.length > 0 && (
+                    <div className="space-y-1.5">
+                      {getProgress(drawerTopic.id).resources.map((resItem, idx) => (
+                        <div
+                          key={`${resItem.url}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs"
                         >
-                          📎 {att.name} ({(att.size / 1024).toFixed(1)} KB)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteTopicAttachment(activeRecord.topic.id, att.key)}
-                          className="text-slate-400 hover:text-rose-500"
-                          aria-label="Delete attachment"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Focus Study Timer + Quick Log */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-sky-600" /> Focus Study Timer
-                  </span>
-                  <span className="font-mono text-sm font-bold">
-                    {String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:
-                    {String(timerSeconds % 60).padStart(2, "0")}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTimerRunning((r) => !r)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
-                  >
-                    {timerRunning ? (
-                      <>
-                        <Pause className="w-3.5 h-3.5" /> Pause
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5" /> Start Focus
-                      </>
-                    )}
-                  </button>
-                  {timerSeconds > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const mins = Math.max(1, Math.round(timerSeconds / 60));
-                        quickLog(activeRecord.topic, mins);
-                        setTimerRunning(false);
-                        setTimerSeconds(0);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                    >
-                      <Square className="w-3 h-3" /> Log {Math.max(1, Math.round(timerSeconds / 60))}m &amp; Reset
-                    </button>
-                  )}
-                  {[15, 30, 60].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => quickLog(activeRecord.topic, m)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-                    >
-                      +{m}m
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-slate-500">Notes</p>
-                <textarea
-                  rows={4}
-                  value={getProgress(activeRecord.topic.id).notes}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setState((prev) => ({
-                      ...prev,
-                      progress: {
-                        ...prev.progress,
-                        [activeRecord.topic.id]: {
-                          ...getProgress(activeRecord.topic.id),
-                          notes: val,
-                        },
-                      },
-                    }));
-                  }}
-                  placeholder="Write your study notes..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase text-slate-500">Resource Bookmarks</p>
-                {getProgress(activeRecord.topic.id).resources.length > 0 && (
-                  <div className="space-y-1.5">
-                    {getProgress(activeRecord.topic.id).resources.map((resItem, idx) => (
-                      <div
-                        key={`${resItem.url}-${idx}`}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs"
-                      >
-                        <a
-                          href={resItem.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium text-indigo-600 hover:underline inline-flex items-center gap-1 truncate"
-                        >
-                          <ExternalLink className="w-3 h-3 shrink-0" />
-                          {resItem.title}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setState((prev) => ({
-                              ...prev,
-                              progress: {
-                                ...prev.progress,
-                                [activeRecord.topic.id]: {
-                                  ...getProgress(activeRecord.topic.id),
-                                  resources: getProgress(activeRecord.topic.id).resources.filter(
-                                    (_, i) => i !== idx
-                                  ),
+                          <a
+                            href={resItem.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-indigo-600 hover:underline inline-flex items-center gap-1 truncate"
+                          >
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                            {resItem.title}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                progress: {
+                                  ...prev.progress,
+                                  [drawerTopic.id]: {
+                                    ...getProgress(drawerTopic.id),
+                                    resources: getProgress(drawerTopic.id).resources.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  },
                                 },
-                              },
-                            }))
-                          }
-                          className="text-slate-400 hover:text-rose-500"
-                          aria-label="Remove bookmark"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!resTitle.trim() || !resUrl.trim()) return;
-                    setState((prev) => ({
-                      ...prev,
-                      progress: {
-                        ...prev.progress,
-                        [activeRecord.topic.id]: {
-                          ...getProgress(activeRecord.topic.id),
-                          resources: [
-                            ...getProgress(activeRecord.topic.id).resources,
-                            { title: resTitle.trim(), url: resUrl.trim() },
-                          ],
+                              }))
+                            }
+                            className="text-slate-400 hover:text-rose-500"
+                            aria-label={msg.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!resTitle.trim() || !resUrl.trim()) return;
+                      setState((prev) => ({
+                        ...prev,
+                        progress: {
+                          ...prev.progress,
+                          [drawerTopic.id]: {
+                            ...getProgress(drawerTopic.id),
+                            resources: [
+                              ...getProgress(drawerTopic.id).resources,
+                              { title: resTitle.trim(), url: resUrl.trim() },
+                            ],
+                          },
                         },
-                      },
-                    }));
-                    setResTitle("");
-                    setResUrl("");
-                    notify("Bookmark added");
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    value={resTitle}
-                    onChange={(e) => setResTitle(e.target.value)}
-                    placeholder="Resource title"
-                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-transparent"
-                  />
-                  <input
-                    type="url"
-                    value={resUrl}
-                    onChange={(e) => setResUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-transparent"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold"
+                      }));
+                      setResTitle("");
+                      setResUrl("");
+                      notify(msg.app.toasts.bookmarkAdded);
+                    }}
+                    className="flex gap-2"
                   >
-                    Add
-                  </button>
-                </form>
+                    <input
+                      value={resTitle}
+                      onChange={(e) => setResTitle(e.target.value)}
+                      placeholder={msg.app.resourceTitlePlaceholder}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-transparent"
+                    />
+                    <input
+                      type="url"
+                      value={resUrl}
+                      onChange={(e) => setResUrl(e.target.value)}
+                      placeholder={msg.app.resourceUrlPlaceholder}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-transparent"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold"
+                    >
+                      {msg.common.add}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Add Topic Modal */}
       {showAddModal && (
@@ -1933,23 +2019,29 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
             onSubmit={handleAddTopic}
             className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3"
           >
-            <h2 className="text-base font-bold">Add Custom Topic</h2>
+            <h2 className="text-base font-bold">{msg.app.addModalTitle}</h2>
             <select
               value={newPhaseId}
               onChange={(e) => setNewPhaseId(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             >
-              {state.phases.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Phase {p.step}: {p.title}
-                </option>
-              ))}
+              {state.phases.map((rawPhase) => {
+                const p = localizePhase(rawPhase, locale);
+                return (
+                  <option key={p.id} value={p.id}>
+                    {formatMessage(msg.app.phaseBadgePrefix, {
+                      step: p.step,
+                      badge: p.title,
+                    })}
+                  </option>
+                );
+              })}
             </select>
             <input
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Topic title"
+              placeholder={msg.app.addModalTopicPlaceholder}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             />
             <div className="grid grid-cols-2 gap-3">
@@ -1958,9 +2050,9 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 onChange={(e) => setNewLevel(e.target.value as TopicLevel)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
               >
-                <option value="Beginner">Beginner</option>
-                <option value="Intermediate">Intermediate</option>
-                <option value="Advanced">Advanced</option>
+                <option value="Beginner">{msg.topicLevel.Beginner}</option>
+                <option value="Intermediate">{msg.topicLevel.Intermediate}</option>
+                <option value="Advanced">{msg.topicLevel.Advanced}</option>
               </select>
               <input
                 type="number"
@@ -1973,13 +2065,13 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
             <input
               value={newSkills}
               onChange={(e) => setNewSkills(e.target.value)}
-              placeholder="Sub-skills (comma separated)"
+              placeholder={msg.app.addModalSkillsPlaceholder}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             />
             <input
               value={newProject}
               onChange={(e) => setNewProject(e.target.value)}
-              placeholder="Mini-project idea"
+              placeholder={msg.app.addModalProjectPlaceholder}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -1988,13 +2080,13 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
                 onClick={() => setShowAddModal(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold"
               >
-                Cancel
+                {msg.common.cancel}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold"
               >
-                Add
+                {msg.common.add}
               </button>
             </div>
           </form>

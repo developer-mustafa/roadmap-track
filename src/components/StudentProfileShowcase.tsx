@@ -15,9 +15,16 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import type { AppRole } from "@/types/next-auth";
-import type { RoadmapPhase, RoadmapState, RoadmapTopic, TopicProgress } from "@/data/roadmap";
+import type {
+  RoadmapPhase,
+  RoadmapState,
+  RoadmapTopic,
+  TopicProgress,
+} from "@/data/roadmap";
 import { computeRoadmapStats } from "@/lib/roadmap-stats";
-import { ROLE_META } from "@/lib/role-info";
+import { useLocale } from "@/lib/i18n/context";
+import { formatMessage } from "@/lib/i18n/messages";
+import { localizePhase, localizeTopic } from "@/lib/i18n/roadmap-bn";
 
 export interface StudentProfileUser {
   id: string;
@@ -81,11 +88,14 @@ export function StudentProfileShowcase({
   readOnly = false,
   onOpenTopic,
 }: StudentProfileShowcaseProps) {
-  const [projectFilter, setProjectFilter] = useState<"submitted" | "active" | "all">("submitted");
+  const { locale, msg } = useLocale();
+  const [projectFilter, setProjectFilter] = useState<
+    "submitted" | "active" | "all"
+  >("submitted");
 
   const stats = useMemo(() => computeRoadmapStats(state), [state]);
   const streak = useMemo(() => computeStreak(state), [state]);
-  const roleMeta = ROLE_META[user.role] ?? ROLE_META.STUDENT;
+  const roleLabel = (msg.roles[user.role] ?? msg.roles.STUDENT).label;
 
   const projectItems = useMemo<ProjectCardItem[]>(() => {
     const list: ProjectCardItem[] = [];
@@ -99,7 +109,8 @@ export function StudentProfileShowcase({
           resources: [],
         };
         const hasSubmission = Boolean(
-          prog.projectUrl?.trim() || (prog.attachments && prog.attachments.length > 0)
+          prog.projectUrl?.trim() ||
+            (prog.attachments && prog.attachments.length > 0)
         );
         list.push({ phase, topic, prog, hasSubmission });
       }
@@ -129,7 +140,9 @@ export function StudentProfileShowcase({
 
   const openAttachment = async (key: string) => {
     try {
-      const res = await fetch(`/api/storage/attachments?key=${encodeURIComponent(key)}`);
+      const res = await fetch(
+        `/api/storage/attachments?key=${encodeURIComponent(key)}`
+      );
       if (!res.ok) return;
       const json = await res.json();
       if (json?.url) window.open(json.url, "_blank", "noopener,noreferrer");
@@ -140,7 +153,7 @@ export function StudentProfileShowcase({
 
   return (
     <div className="space-y-6">
-      {/* Beautiful Student Profile Hero */}
+      {/* Student Profile Hero */}
       <section className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-600 px-6 py-6 text-white">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -151,14 +164,14 @@ export function StudentProfileShowcase({
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-extrabold truncate">
-                    {user.name || "DevPath Learner"}
+                    {user.name || msg.profile.defaultLearnerName}
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-white/20 border border-white/30">
-                    {roleMeta.label}
+                    {roleLabel}
                   </span>
                   {user.isActive === false && (
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-rose-500/80">
-                      Suspended
+                      {msg.profile.suspended}
                     </span>
                   )}
                 </div>
@@ -166,25 +179,33 @@ export function StudentProfileShowcase({
                 <div className="flex flex-wrap items-center gap-3 text-xs text-indigo-100 pt-0.5">
                   <span className="inline-flex items-center gap-1">
                     <Target className="w-3.5 h-3.5" />
-                    {user.learningGoal || "Full-Stack Next.js Developer"}
+                    {user.learningGoal || msg.auth.defaultGoal}
                   </span>
                   {updatedAt && (
                     <span className="opacity-85">
-                      Synced {new Date(updatedAt).toLocaleDateString()}
+                      {formatMessage(msg.profile.syncedOn, {
+                        date: new Date(updatedAt).toLocaleDateString(
+                          locale === "bn" ? "bn-BD" : undefined
+                        ),
+                      })}
                     </span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Overall Mastery Ring / Pill */}
             <div className="bg-white/15 backdrop-blur border border-white/25 rounded-2xl px-4 py-3 text-center shrink-0">
               <div className="text-[11px] uppercase tracking-wider font-semibold text-indigo-100">
-                Roadmap Mastery
+                {msg.profile.masteryTitle}
               </div>
-              <div className="text-3xl font-black leading-tight">{stats.percent}%</div>
+              <div className="text-3xl font-black leading-tight">
+                {stats.percent}%
+              </div>
               <div className="text-[11px] text-indigo-100">
-                {stats.completed} / {stats.totalTopics} topics
+                {formatMessage(msg.profile.topicsCount, {
+                  done: stats.completed,
+                  total: stats.totalTopics,
+                })}
               </div>
             </div>
           </div>
@@ -194,18 +215,22 @@ export function StudentProfileShowcase({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 dark:bg-slate-800">
           <div className="bg-white dark:bg-slate-900 p-4">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5 text-indigo-600" /> Topics Completed
+              <Award className="w-3.5 h-3.5 text-indigo-600" />{" "}
+              {msg.profile.metricsTopics}
             </div>
             <div className="mt-1 text-lg font-extrabold">
               {stats.completed}{" "}
               <span className="text-xs font-normal text-slate-500">
-                ({stats.inProgress} active)
+                {formatMessage(msg.profile.metricsActive, {
+                  n: stats.inProgress,
+                })}
               </span>
             </div>
           </div>
           <div className="bg-white dark:bg-slate-900 p-4">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Sub-Skills
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{" "}
+              {msg.profile.metricsSubSkills}
             </div>
             <div className="mt-1 text-lg font-extrabold">
               {stats.doneSkills}{" "}
@@ -216,7 +241,8 @@ export function StudentProfileShowcase({
           </div>
           <div className="bg-white dark:bg-slate-900 p-4">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <FolderGit2 className="w-3.5 h-3.5 text-violet-600" /> Projects Submitted
+              <FolderGit2 className="w-3.5 h-3.5 text-violet-600" />{" "}
+              {msg.profile.metricsProjects}
             </div>
             <div className="mt-1 text-lg font-extrabold">
               {submittedCount}{" "}
@@ -227,12 +253,14 @@ export function StudentProfileShowcase({
           </div>
           <div className="bg-white dark:bg-slate-900 p-4">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-orange-500" /> Study &amp; Streak
+              <Flame className="w-3.5 h-3.5 text-orange-500" />{" "}
+              {msg.profile.metricsStudyStreak}
             </div>
             <div className="mt-1 text-lg font-extrabold">
-              {stats.loggedHours.toFixed(1)}h{" "}
+              {stats.loggedHours.toFixed(1)}
+              {msg.common.hoursShort}{" "}
               <span className="text-xs font-normal text-slate-500">
-                · {streak}d streak
+                {formatMessage(msg.profile.streakDays, { n: streak })}
               </span>
             </div>
           </div>
@@ -240,21 +268,23 @@ export function StudentProfileShowcase({
 
         {/* Phase-by-Phase Skill Bars */}
         <div className="p-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-              <UserIcon className="w-3.5 h-3.5 text-indigo-600" /> Phase Progress Breakdown
+              <UserIcon className="w-3.5 h-3.5 text-indigo-600" />{" "}
+              {msg.profile.phaseBreakdownTitle}
             </h3>
             {stats.nextFocus && (
               <span className="text-xs text-slate-500">
-                Current Focus:{" "}
+                {msg.profile.currentFocus}{" "}
                 <strong className="text-indigo-600 dark:text-indigo-400">
-                  {stats.nextFocus.topic.title}
+                  {localizeTopic(stats.nextFocus.topic, locale).title}
                 </strong>
               </span>
             )}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {state.phases.map((phase) => {
+            {state.phases.map((rawPhase) => {
+              const phase = localizePhase(rawPhase, locale);
               const done = phase.topics.filter(
                 (t) => state.progress[t.id]?.status === "completed"
               ).length;
@@ -279,7 +309,7 @@ export function StudentProfileShowcase({
                     />
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    {done}/{phase.topics.length} topics
+                    {done}/{phase.topics.length} {msg.common.topicsWord}
                   </p>
                 </div>
               );
@@ -293,20 +323,33 @@ export function StudentProfileShowcase({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" /> Project Portfolio &amp; Mini-Projects
+              <Sparkles className="w-4 h-4 text-indigo-600" />{" "}
+              {msg.profile.portfolioTitle}
             </h3>
             <p className="text-xs text-slate-500">
               {submittedCount > 0
-                ? `${submittedCount} submitted project${submittedCount === 1 ? "" : "s"} with live demos or evidence files.`
-                : "Mini-projects started or completed across the curriculum."}
+                ? formatMessage(msg.profile.portfolioSubmittedDesc, {
+                    n: submittedCount,
+                  })
+                : msg.profile.portfolioDefaultDesc}
             </p>
           </div>
           <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl">
             {(
               [
-                ["submitted", `Submitted (${submittedCount})`],
-                ["active", "In Progress / Done"],
-                ["all", `All (${projectItems.length})`],
+                [
+                  "submitted",
+                  formatMessage(msg.profile.filterSubmitted, {
+                    n: submittedCount,
+                  }),
+                ],
+                ["active", msg.profile.filterActive],
+                [
+                  "all",
+                  formatMessage(msg.profile.filterAll, {
+                    n: projectItems.length,
+                  }),
+                ],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -328,24 +371,20 @@ export function StudentProfileShowcase({
         {visibleProjects.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
             <Hammer className="w-7 h-7 text-indigo-500 mx-auto" />
-            <p className="text-sm font-semibold">No projects in this filter yet</p>
+            <p className="text-sm font-semibold">{msg.profile.emptyTitle}</p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              {readOnly
-                ? "This student hasn't submitted project links or started any mini-projects yet."
-                : "Open any topic in the Roadmap, paste your GitHub or demo link, or attach a screenshot to showcase your build here."}
+              {readOnly ? msg.profile.emptyReadOnly : msg.profile.emptyEditable}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visibleProjects.map(({ phase, topic, prog, hasSubmission }) => {
+            {visibleProjects.map(({ phase: rawPhase, topic: rawTopic, prog, hasSubmission }) => {
+              const phase = localizePhase(rawPhase, locale);
+              const topic = localizeTopic(rawTopic, locale);
               const skillsDone = prog.checkedSkills?.length ?? 0;
               const statusLabel = hasSubmission
-                ? "Submitted"
-                : prog.status === "completed"
-                ? "Completed"
-                : prog.status === "in-progress"
-                ? "In Progress"
-                : "Not Started";
+                ? msg.profile.statusSubmitted
+                : msg.topicStatus[prog.status];
               const statusClass = hasSubmission
                 ? "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800"
                 : prog.status === "completed"
@@ -370,7 +409,10 @@ export function StudentProfileShowcase({
                           className="px-2 py-0.5 rounded-md text-[10px] font-bold text-white"
                           style={{ backgroundColor: phase.color }}
                         >
-                          Phase {phase.step} · {phase.badge}
+                          {formatMessage(msg.profile.phaseCardPrefix, {
+                            step: phase.step,
+                            badge: phase.badge,
+                          })}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusClass}`}
@@ -404,7 +446,9 @@ export function StudentProfileShowcase({
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold hover:underline"
                             >
                               <Paperclip className="w-3 h-3" />
-                              <span className="truncate max-w-[140px]">{att.name}</span>
+                              <span className="truncate max-w-[140px]">
+                                {att.name}
+                              </span>
                             </button>
                           ))}
                         </div>
@@ -415,11 +459,15 @@ export function StudentProfileShowcase({
                   <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-slate-500 inline-flex items-center gap-2">
                       <span>
-                        {skillsDone}/{topic.skills.length} skills
+                        {formatMessage(msg.profile.skillsCount, {
+                          done: skillsDone,
+                          total: topic.skills.length,
+                        })}
                       </span>
                       <span className="inline-flex items-center gap-0.5">
                         <Clock className="w-3 h-3" />
-                        {prog.minutesLogged ?? 0}m
+                        {prog.minutesLogged ?? 0}
+                        {msg.common.minutesShort}
                       </span>
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -430,7 +478,8 @@ export function StudentProfileShowcase({
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                         >
-                          Live / Repo <ExternalLink className="w-3 h-3" />
+                          {msg.profile.liveRepo}{" "}
+                          <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                       {!readOnly && onOpenTopic && (
@@ -439,7 +488,7 @@ export function StudentProfileShowcase({
                           onClick={() => onOpenTopic(topic.id)}
                           className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
-                          {hasSubmission ? "Edit" : "Submit"}
+                          {hasSubmission ? msg.common.edit : msg.common.submit}
                         </button>
                       )}
                     </div>

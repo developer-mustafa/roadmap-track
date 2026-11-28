@@ -12,8 +12,11 @@ import {
   AUTH_SUCCESS_CLASS,
   AuthShell,
 } from "@/components/AuthBackdrop";
+import { useLocale } from "@/lib/i18n/context";
+import { formatMessage } from "@/lib/i18n/messages";
 
 function ResetPasswordForm() {
+  const { msg } = useLocale();
   const params = useSearchParams();
   const email = params.get("email") ?? "";
   const token = params.get("token") ?? "";
@@ -30,15 +33,15 @@ function ResetPasswordForm() {
     setError(null);
 
     if (!email || !token) {
-      setError("Invalid password reset link. Please request a new one.");
+      setError(msg.auth.invalidResetLinkTitle);
       return;
     }
     if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError(msg.auth.passwordMinError);
       return;
     }
     if (password !== confirm) {
-      setError("Passwords do not match.");
+      setError(msg.auth.passwordMismatch);
       return;
     }
 
@@ -51,13 +54,13 @@ function ResetPasswordForm() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.error || "Could not reset password.");
+        setError(json?.error || msg.auth.resetFailed);
       } else {
         setDone(true);
         setTimeout(() => window.location.assign("/login?reset=1"), 1200);
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError(msg.auth.networkError);
     } finally {
       setLoading(false);
     }
@@ -65,36 +68,45 @@ function ResetPasswordForm() {
 
   return (
     <AuthShell
-      title="Set a new password"
-      subtitle={email ? `Resetting password for ${email}` : "Enter your new password"}
+      title={msg.auth.resetTitle}
+      subtitle={
+        email
+          ? formatMessage(msg.auth.resetSubtitleFor, { email })
+          : msg.auth.resetSubtitleDefault
+      }
     >
       {error && <div className={AUTH_ERROR_CLASS}>{error}</div>}
 
       {!hasValidParams ? (
         <div className={`${AUTH_ERROR_CLASS} px-4 py-4 space-y-2`}>
-          <p className="font-semibold">Invalid or incomplete reset link.</p>
-          <p>Please request a fresh password reset email.</p>
+          <p className="font-semibold">{msg.auth.invalidResetLinkTitle}</p>
+          <p>{msg.auth.invalidResetLinkDesc}</p>
           <Link
             href="/forgot-password"
             className="inline-block font-semibold underline hover:text-white"
           >
-            Request Password Reset →
+            {msg.auth.requestPasswordReset}
           </Link>
         </div>
       ) : done ? (
         <div className={`${AUTH_SUCCESS_CLASS} px-4 py-4 space-y-2`}>
           <p className="font-semibold flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4" /> Password updated successfully
+            <CheckCircle2 className="w-4 h-4" /> {msg.auth.passwordUpdatedTitle}
           </p>
-          <p>Redirecting you to sign in...</p>
-          <Link href="/login?reset=1" className="inline-block font-semibold underline hover:text-white">
-            Go to Sign In →
+          <p>{msg.auth.redirectingToSignIn}</p>
+          <Link
+            href="/login?reset=1"
+            className="inline-block font-semibold underline hover:text-white"
+          >
+            {msg.auth.goToSignIn}
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className={AUTH_LABEL_CLASS}>New Password (min 8 chars)</label>
+            <label className={AUTH_LABEL_CLASS}>
+              {msg.auth.newPasswordLabel}
+            </label>
             <input
               type="password"
               required
@@ -106,7 +118,9 @@ function ResetPasswordForm() {
             />
           </div>
           <div>
-            <label className={AUTH_LABEL_CLASS}>Confirm New Password</label>
+            <label className={AUTH_LABEL_CLASS}>
+              {msg.auth.confirmPasswordLabel}
+            </label>
             <input
               type="password"
               required
@@ -117,24 +131,34 @@ function ResetPasswordForm() {
               className={AUTH_INPUT_CLASS}
             />
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className={AUTH_BUTTON_CLASS}
-          >
-            {loading ? "Updating password..." : "Update Password"}
+          <button type="submit" disabled={loading} className={AUTH_BUTTON_CLASS}>
+            {loading ? msg.auth.updatingPassword : msg.auth.updatePasswordBtn}
           </button>
         </form>
       )}
 
       <p className="text-xs text-center text-slate-300/80 pt-3 border-t border-white/10">
-        Need a fresh link?{" "}
+        {msg.auth.needFreshLink}{" "}
         <Link
           href="/forgot-password"
           className="font-semibold text-indigo-300 hover:text-indigo-200 hover:underline"
         >
-          Request again
+          {msg.auth.requestAgain}
         </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+function ResetSuspenseFallback() {
+  const { msg } = useLocale();
+  return (
+    <AuthShell
+      title={msg.auth.resetTitle}
+      subtitle={msg.auth.resetSubtitleDefault}
+    >
+      <p className="text-sm text-slate-300/80 py-6 text-center">
+        {msg.auth.loadingResetForm}
       </p>
     </AuthShell>
   );
@@ -142,18 +166,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense
-      fallback={
-        <AuthShell
-          title="Set a new password"
-          subtitle="Enter your new password"
-        >
-          <p className="text-sm text-slate-300/80 py-6 text-center">
-            Loading reset form...
-          </p>
-        </AuthShell>
-      }
-    >
+    <Suspense fallback={<ResetSuspenseFallback />}>
       <ResetPasswordForm />
     </Suspense>
   );

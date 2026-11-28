@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { signOut } from "next-auth/react";
+import { useLocale } from "@/lib/i18n/context";
 
 interface SignOutButtonProps {
   label?: string;
@@ -9,9 +10,10 @@ interface SignOutButtonProps {
 }
 
 export function SignOutButton({
-  label = "Sign Out",
+  label,
   className = "text-slate-300 hover:text-white font-semibold transition-colors whitespace-nowrap disabled:opacity-60",
 }: SignOutButtonProps) {
+  const { msg } = useLocale();
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -26,7 +28,7 @@ export function SignOutButton({
       onClick={handleSignOut}
       className={className}
     >
-      {signingOut ? "Signing out..." : label}
+      {signingOut ? msg.topBar.signingOut : label ?? msg.topBar.signOut}
     </button>
   );
 }

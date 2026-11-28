@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { Map as MapIcon } from "lucide-react";
+import { LanguageSwitcher } from "@/lib/i18n/context";
 
 export const AUTH_LABEL_CLASS =
   "block text-xs font-semibold text-slate-200 mb-1.5 tracking-wide";
@@ -385,6 +386,10 @@ export function AuthShell({
       </div>
 
       <ParticleField3D />
+
+      <div className="fixed top-4 right-4 z-20">
+        <LanguageSwitcher variant="auth" />
+      </div>
 
       <div className="relative z-10 w-full max-w-md rounded-2xl bg-slate-950/60 backdrop-blur-2xl border border-white/15 shadow-[0_24px_90px_-15px_rgba(79,70,229,0.5)] p-6 sm:p-8 space-y-6">
         <div

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import RoadmapApp from "@/components/RoadmapApp";
 import { RealtimeRoot } from "@/components/RealtimeRoot";
 import { HomeTopBar, SuspendedAccountCard } from "@/components/HomeTopBar";
+import { AboutCreator } from "@/components/AboutCreator";
+import { Footer } from "@/components/Footer";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,8 @@ export default async function HomePage() {
           }}
         />
       </RealtimeRoot>
+      <AboutCreator />
+      <Footer />
     </div>
   );
 }

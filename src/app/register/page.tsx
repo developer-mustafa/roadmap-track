@@ -3,7 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { Map as MapIcon } from "lucide-react";
+import {
+  AUTH_BUTTON_CLASS,
+  AUTH_ERROR_CLASS,
+  AUTH_INPUT_CLASS,
+  AUTH_LABEL_CLASS,
+  AuthShell,
+} from "@/components/AuthBackdrop";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -43,84 +49,71 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-            <MapIcon className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold">Create your DevPath account</h1>
-            <p className="text-xs text-slate-500">Sync your roadmap progress in PostgreSQL</p>
-          </div>
+    <AuthShell
+      title="Create your DevPath account"
+      subtitle="Sync your roadmap progress in PostgreSQL"
+    >
+      {error && <div className={AUTH_ERROR_CLASS}>{error}</div>}
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div>
+          <label className={AUTH_LABEL_CLASS}>Full Name</label>
+          <input
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Alex Rivera"
+            className={AUTH_INPUT_CLASS}
+          />
         </div>
+        <div>
+          <label className={AUTH_LABEL_CLASS}>Email</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label className={AUTH_LABEL_CLASS}>Password (min 8 chars)</label>
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Create a strong password"
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label className={AUTH_LABEL_CLASS}>Learning Goal</label>
+          <input
+            type="text"
+            value={learningGoal}
+            onChange={(e) => setLearningGoal(e.target.value)}
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className={AUTH_BUTTON_CLASS}
+        >
+          {loading ? "Creating account..." : "Create Account"}
+        </button>
+      </form>
 
-        {error && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1">Full Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Alex Rivera"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Password (min 8 chars)</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a strong password"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Learning Goal</label>
-            <input
-              type="text"
-              value={learningGoal}
-              onChange={(e) => setLearningGoal(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold"
-          >
-            {loading ? "Creating account..." : "Create Account"}
-          </button>
-        </form>
-
-        <p className="text-xs text-center text-slate-500">
-          Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-indigo-600 hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </main>
+      <p className="text-xs text-center text-slate-300/80 pt-3 border-t border-white/10">
+        Already have an account?{" "}
+        <Link href="/login" className="font-semibold text-indigo-300 hover:text-indigo-200 hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

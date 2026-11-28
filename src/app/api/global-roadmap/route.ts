@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
-import { DEFAULT_PHASES } from "@/data/roadmap";
+import { DEFAULT_PHASES, mergeWithDefaultPhases, type RoadmapPhase } from "@/data/roadmap";
 
 // All signed-in users (STUDENT, TEACHER, SUPER_ADMIN) can read the shared global curriculum & live teaching state
 export async function GET() {
@@ -20,6 +20,17 @@ export async function GET() {
         teaching: {},
       },
     });
+  } else {
+    const existingPhases = Array.isArray(record.phases)
+      ? (record.phases as unknown as RoadmapPhase[])
+      : [];
+    const merged = mergeWithDefaultPhases(existingPhases);
+    if (merged.changed) {
+      record = await prisma.globalRoadmap.update({
+        where: { id: "default" },
+        data: { phases: merged.phases as unknown as object },
+      });
+    }
   }
 
   return NextResponse.json({

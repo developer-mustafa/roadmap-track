@@ -213,18 +213,83 @@ export const DEFAULT_PHASES: RoadmapPhase[] = [
       },
       {
         id: "css-tailwind",
-        title: "Tailwind CSS Utility-First Workflow",
+        title: "Tailwind CSS v4 Setup, Utility-First & CSS-First Core",
         level: "Intermediate",
         hours: 5,
         summary:
-          "Rapidly build consistent, responsive, dark-mode-ready UIs with Tailwind utilities.",
+          "Install Tailwind CSS v4 with @import \"tailwindcss\" and build consistent UIs rapidly with utility classes.",
         project:
-          "Rebuild a SaaS landing hero & feature grid entirely in Tailwind CSS.",
+          "Rebuild a SaaS landing hero & feature grid entirely with Tailwind CSS v4.",
         skills: [
-          "Responsive prefixes (sm, md, lg)",
-          "State variants (hover, focus, dark)",
-          "Spacing, typography & color tokens",
-          "Customizing tailwind.config",
+          "Zero-config v4 setup (@tailwindcss/postcss & Vite)",
+          "CSS-first entry (@import \"tailwindcss\";)",
+          "Spacing, typography, shadows & color scale",
+          "Arbitrary values ([...]) & dynamic numeric spacing",
+        ],
+      },
+      {
+        id: "css-tailwind-layout",
+        title: "Tailwind Responsive, Grid, Flexbox & Container Queries",
+        level: "Intermediate",
+        hours: 5,
+        summary:
+          "Architect fluid layouts using Tailwind breakpoints, CSS Grid subgrid, and built-in @container queries.",
+        project:
+          "Build a responsive dashboard shell with collapsible sidebar and @container-aware cards.",
+        skills: [
+          "Responsive breakpoints (sm, md, lg, xl, 2xl)",
+          "Flexbox & Grid utilities (grid-cols-*, subgrid)",
+          "Built-in Container Queries (@container, @sm, @md)",
+          "Logical properties (ps, pe, ms, me) & size-*",
+        ],
+      },
+      {
+        id: "css-tailwind-variants",
+        title: "Tailwind States, Dark Mode, Group/Peer & has-* Variants",
+        level: "Intermediate",
+        hours: 5,
+        summary:
+          "Craft interactive UI states without custom JS using composable state, parent, sibling, and dark variants.",
+        project:
+          "Create an interactive pricing & checkout form styled purely with peer, group, and has-* variants.",
+        skills: [
+          "Interactive states (hover, focus-visible, active, disabled)",
+          "Parent & sibling styling (group/*, peer/*)",
+          "Modern relational variants (has-[:checked], not-*)",
+          "Dark mode & @custom-variant dark theming",
+        ],
+      },
+      {
+        id: "css-tailwind-v4",
+        title: "Latest Tailwind v4: @theme, @utility, OKLCH & 3D",
+        level: "Advanced",
+        hours: 6,
+        summary:
+          "Master Tailwind CSS v4's Oxide engine, CSS @theme tokens, custom @utility rules, OKLCH colors, and 3D transforms.",
+        project:
+          "Design a custom brand design system using @theme tokens, OKLCH palettes, and 3D card flip effects.",
+        skills: [
+          "@theme directive & CSS variable design tokens",
+          "Custom utilities & variants (@utility, @custom-variant)",
+          "OKLCH wide-gamut colors & color-mix opacity",
+          "Native 3D transforms (perspective-*, rotate-x-*, translate-z-*)",
+          "@starting-style entry animations & field-sizing",
+        ],
+      },
+      {
+        id: "css-tailwind-components",
+        title: "Tailwind Design Systems, cn(), CVA & UI Kits",
+        level: "Advanced",
+        hours: 6,
+        summary:
+          "Scale Tailwind in production React/Next.js apps with class merging, variant APIs, and accessible primitives.",
+        project:
+          "Publish a reusable Button, Badge, Modal & Form component kit powered by cn() and CVA.",
+        skills: [
+          "Conflict-free class merging (clsx + tailwind-merge cn())",
+          "Component variants with Class Variance Authority (CVA)",
+          "Official plugins (@tailwindcss/typography & forms)",
+          "Extracting clean React components vs @apply discipline",
         ],
       },
     ],
@@ -374,6 +439,22 @@ export const DEFAULT_PHASES: RoadmapPhase[] = [
           "Prettier formatting",
           "VS Code & browser breakpoints",
           "Source maps & stack traces",
+        ],
+      },
+      {
+        id: "tools-cli",
+        title: "Terminal, Bash/Zsh & Shell Scripting",
+        level: "Beginner",
+        hours: 4,
+        summary:
+          "Navigate Unix/WSL terminals, automate repetitive tasks, and debug servers with CLI tools.",
+        project:
+          "Write a shell script that sets up a project, checks health endpoints with curl, and logs output.",
+        skills: [
+          "Filesystem navigation, grep, sed & pipes",
+          "SSH keys, permissions (chmod) & dotfiles",
+          "Process & port inspection (lsof, ps, kill)",
+          "HTTP testing with curl & jq",
         ],
       },
     ],
@@ -647,6 +728,70 @@ export const DEFAULT_PHASES: RoadmapPhase[] = [
           "Server-only secrets & env validation",
         ],
       },
+      {
+        id: "be-node-api",
+        title: "Node.js, Express / Hono & API Architecture",
+        level: "Intermediate",
+        hours: 9,
+        summary:
+          "Structure scalable backend services with middleware, validation, and clean error boundaries.",
+        project:
+          "Build a modular REST microservice with Hono/Express, Zod validation, and cursor pagination.",
+        skills: [
+          "Middleware pipelines & request lifecycle",
+          "Schema validation with Zod",
+          "Centralized error handling & HTTP problem JSON",
+          "Cursor vs offset pagination & filtering",
+        ],
+      },
+      {
+        id: "be-redis-queues",
+        title: "Redis, Caching & Background Queues",
+        level: "Intermediate",
+        hours: 8,
+        summary:
+          "Speed up reads with Redis caching, protect APIs with rate limits, and offload slow work to queues.",
+        project:
+          "Add Redis rate limiting and a background email/webhook queue worker with retries.",
+        skills: [
+          "Cache-aside pattern, TTL & invalidation",
+          "Sliding-window rate limiting",
+          "Job queues (BullMQ / Upstash) & retries",
+          "Idempotency keys & dead-letter queues",
+        ],
+      },
+      {
+        id: "be-realtime",
+        title: "Realtime WebSockets & Server-Sent Events (SSE)",
+        level: "Intermediate",
+        hours: 7,
+        summary:
+          "Deliver live updates, notifications, and streaming responses without polling.",
+        project:
+          "Implement live class presence and streaming updates using SSE or WebSockets.",
+        skills: [
+          "WebSockets vs Server-Sent Events (SSE)",
+          "Pub/Sub channels & room broadcasting",
+          "Reconnection backoff & heartbeat pings",
+          "Auth & authorization on live connections",
+        ],
+      },
+      {
+        id: "be-storage",
+        title: "Cloud Object Storage (S3 / R2) & Media Pipelines",
+        level: "Intermediate",
+        hours: 6,
+        summary:
+          "Store user uploads securely using private buckets and presigned URLs.",
+        project:
+          "Build a presigned direct-to-S3 file uploader with MIME/size validation.",
+        skills: [
+          "Private vs public S3-compatible buckets",
+          "Presigned PUT upload & GET download URLs",
+          "File type, size & filename sanitization",
+          "CDN caching & image optimization",
+        ],
+      },
     ],
   },
   {
@@ -705,9 +850,134 @@ export const DEFAULT_PHASES: RoadmapPhase[] = [
           "Error tracking & analytics",
         ],
       },
+      {
+        id: "ship-docker",
+        title: "Docker, Compose & Containerization",
+        level: "Intermediate",
+        hours: 8,
+        summary:
+          "Package apps reproducibly with multi-stage Dockerfiles and multi-service Compose stacks.",
+        project:
+          "Containerize a Next.js + PostgreSQL + Redis stack using Docker Compose.",
+        skills: [
+          "Multi-stage Dockerfile & image slimming",
+          "Docker Compose (app, Postgres, Redis)",
+          "Volumes, networks & .dockerignore",
+          "Healthchecks & non-root container users",
+        ],
+      },
+      {
+        id: "ship-monitoring",
+        title: "Observability, OpenTelemetry & Error Monitoring",
+        level: "Advanced",
+        hours: 6,
+        summary:
+          "Diagnose production failures quickly with traces, structured logs, and error alerts.",
+        project:
+          "Instrument API routes with OpenTelemetry spans, Sentry error capture, and /api/health checks.",
+        skills: [
+          "Structured JSON logging & correlation IDs",
+          "Sentry error tracking & source maps",
+          "OpenTelemetry traces & latency spans",
+          "Uptime probes & alerting thresholds",
+        ],
+      },
+    ],
+  },
+  {
+    id: "phase-9",
+    step: 9,
+    title: "System Design, AI & Cloud Architecture",
+    badge: "Architect",
+    color: "#ec4899",
+    description:
+      "Design scalable distributed systems, integrate production AI/LLM workflows, and ship a complete SaaS.",
+    topics: [
+      {
+        id: "arch-system-design",
+        title: "System Design & Scalability Fundamentals",
+        level: "Advanced",
+        hours: 10,
+        summary:
+          "Architect high-traffic systems using load balancing, indexing, replication, and edge caching.",
+        project:
+          "Write an architecture design doc for a 100k-user SaaS with read replicas and CDN caching.",
+        skills: [
+          "Load balancing & horizontal scaling",
+          "Database indexing, N+1 & read replicas",
+          "CDN edge caching & stale-while-revalidate",
+          "CAP theorem, consistency & failure modes",
+        ],
+      },
+      {
+        id: "arch-ai-llm",
+        title: "AI Engineering, LLM APIs & RAG",
+        level: "Advanced",
+        hours: 10,
+        summary:
+          "Build reliable AI features with streaming, structured outputs, tool calling, and vector search.",
+        project:
+          "Build a streaming AI assistant with tool calling and pgvector semantic document search.",
+        skills: [
+          "Vercel AI SDK / OpenAI / Gemini streaming",
+          "Structured JSON outputs with Zod schemas",
+          "Function/tool calling & agent loops",
+          "Embeddings, chunking & pgvector RAG",
+        ],
+      },
+      {
+        id: "arch-capstone",
+        title: "Capstone: Production Multi-Tenant SaaS",
+        level: "Advanced",
+        hours: 16,
+        summary:
+          "Combine frontend, backend, auth, billing, queues, and CI/CD into a live portfolio product.",
+        project:
+          "Launch a multi-tenant SaaS with RBAC, Stripe webhooks, background jobs, and automated tests.",
+        skills: [
+          "Multi-tenant RBAC & organization scoping",
+          "Stripe checkout & signed webhook handling",
+          "Automated CI/CD + smoke tests on deploy",
+          "Custom domain, SSL & production runbook",
+        ],
+      },
     ],
   },
 ];
+
+/**
+ * Merges any newly added default phases/topics into an existing phases array
+ * without overwriting teacher/admin customizations.
+ */
+export function mergeWithDefaultPhases(existing: RoadmapPhase[]): {
+  phases: RoadmapPhase[];
+  changed: boolean;
+} {
+  let changed = false;
+  const phases = existing.map((p) => ({
+    ...p,
+    topics: [...(p.topics ?? [])],
+  }));
+
+  for (const defPhase of DEFAULT_PHASES) {
+    const existingPhase = phases.find((p) => p.id === defPhase.id);
+    if (!existingPhase) {
+      phases.push(structuredClone(defPhase));
+      changed = true;
+      continue;
+    }
+
+    for (const defTopic of defPhase.topics) {
+      const hasTopic = existingPhase.topics.some((t) => t.id === defTopic.id);
+      if (!hasTopic) {
+        existingPhase.topics.push(structuredClone(defTopic));
+        changed = true;
+      }
+    }
+  }
+
+  return { phases, changed };
+}
 
 export function createInitialState(): RoadmapState {
   const phases = structuredClone(DEFAULT_PHASES);

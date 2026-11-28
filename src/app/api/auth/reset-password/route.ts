@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       if (record) {
         await prisma.verificationToken
           .delete({ where: { identifier_token: { identifier, token: tokenHash } } })
-          .catch(() => {});
+          .catch(() => { });
       }
       return NextResponse.json(
         { error: "This password reset link is invalid or has expired." },

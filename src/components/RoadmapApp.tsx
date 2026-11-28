@@ -21,6 +21,7 @@ import {
   Map as MapIcon,
   Minus,
   Moon,
+  Network,
   Paperclip,
   Pause,
   Play,
@@ -45,6 +46,7 @@ import {
 import { RoadmapLiveSync } from "@/components/RoadmapLiveSync";
 import { AdminStudentsPanel } from "@/components/AdminStudentsPanel";
 import { StudentProfileShowcase } from "@/components/StudentProfileShowcase";
+import { RoadmapTree3D } from "@/components/RoadmapTree3D";
 import type { AppRole } from "@/types/next-auth";
 import {
   ROLE_META,
@@ -68,7 +70,7 @@ import {
 
 const STORAGE_KEY = "devpath_nextjs_roadmap_v1";
 
-type ViewTab = "roadmap" | "profile" | "journey" | "manage" | "admin";
+type ViewTab = "roadmap" | "tree" | "profile" | "journey" | "manage" | "admin";
 
 interface CloudSnapshot {
   key: string;
@@ -757,6 +759,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
             {(
               [
                 ["roadmap", msg.app.tabs.roadmap, GitBranch],
+                ["tree", msg.app.tabs.tree, Network],
                 ["profile", msg.app.tabs.profile, User],
                 ["journey", msg.app.tabs.journey, TrendingUp],
                 ["manage", msg.app.tabs.manage, SlidersHorizontal],
@@ -839,6 +842,7 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
           {(
             [
               ["roadmap", msg.app.tabs.roadmap, GitBranch],
+              ["tree", msg.app.tabs.tree, Network],
               ["profile", msg.app.tabs.profile, User],
               ["journey", msg.app.tabs.journey, TrendingUp],
               ["manage", msg.app.tabs.manage, SlidersHorizontal],
@@ -1319,6 +1323,18 @@ export default function RoadmapApp({ currentUser }: RoadmapAppProps) {
               );
             })}
           </section>
+        )}
+
+        {/* 3D Interactive Technology Tree View */}
+        {activeView === "tree" && (
+          <RoadmapTree3D
+            phases={state.phases}
+            progress={state.progress}
+            teachingMap={teachingMap}
+            theme={state.theme}
+            onSelectTopic={(topicId) => setActiveTopicId(topicId)}
+            nextFocusTopicId={stats.nextFocus?.topic.id ?? null}
+          />
         )}
 
         {/* Journey View */}
